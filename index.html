@@ -381,25 +381,75 @@
         toastTimeout = setTimeout(() => el.classList.remove('show'), 2200);
       }
 
-      // Speech synthesis helper
+      // Preload voices on iOS / Safari
+      let cachedJaVoice = null;
+      function refreshVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices() || [];
+        cachedJaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja')) || null;
+      }
+      if ('speechSynthesis' in window) {
+        refreshVoices();
+        if (typeof window.speechSynthesis.addEventListener === 'function') {
+          window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+        }
+      }
+
+      // Speech synthesis helper (iOS-safe)
+      let speakCheckTimer = null;
       function speakJapanese(text) {
-        if (!('speechSynthesis' in window)) {
-          showToast('此瀏覽器不支援語音播放');
+        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+          showToast('目前預覽環境不支援語音播放，請於 Safari 開啟');
           return;
         }
-        window.speechSynthesis.cancel();
         const cleaned = text
           .replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, '')
-          .replace(/(你|上司|A|B|同事|客戶)：/g, '')
+          .replace(/(你|上司|A|B|同事|客戶)[：:]/g, '')
           .trim();
         if (!cleaned) return;
-        const utter = new SpeechSynthesisUtterance(cleaned);
-        utter.lang = 'ja-JP';
-        utter.rate = 0.92;
-        const voices = window.speechSynthesis.getVoices();
-        const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
-        if (jaVoice) utter.voice = jaVoice;
-        window.speechSynthesis.speak(utter);
+
+        const synth = window.speechSynthesis;
+        clearTimeout(speakCheckTimer);
+
+        const runSpeak = () => {
+          try {
+            if (synth.paused) synth.resume();
+            const utter = new SpeechSynthesisUtterance(cleaned);
+            utter.lang = 'ja-JP';
+            utter.rate = 0.92;
+            utter.pitch = 1;
+            utter.volume = 1;
+            if (!cachedJaVoice) refreshVoices();
+            if (cachedJaVoice) utter.voice = cachedJaVoice;
+
+            let started = false;
+            utter.onstart = () => {
+              started = true;
+              clearTimeout(speakCheckTimer);
+            };
+            utter.onerror = () => {
+              clearTimeout(speakCheckTimer);
+              showToast('無法播放語音，請確認未開靜音或於 Safari 開啟');
+            };
+
+            synth.speak(utter);
+
+            speakCheckTimer = setTimeout(() => {
+              if (!started && !synth.speaking) {
+                showToast('若無聲音，請關閉手機靜音模式或於 Safari 開啟');
+              }
+            }, 900);
+          } catch (e) {
+            showToast('語音播放失敗，請於 Safari 開啟');
+          }
+        };
+
+        if (synth.speaking || synth.pending) {
+          synth.cancel();
+          setTimeout(runSpeak, 80);
+        } else {
+          runSpeak();
+        }
       }
 
       function getActiveLesson() {
@@ -558,9 +608,28 @@
 
       // VIEW 1: 教材
       let materialsSubTab = 'import'; // 'import' | 'saved'
+      let editingLessonId = null;
       let draftContent = '';
       let draftDate = todayISO();
       let previewParsed = null;
+
+      function lessonToRawText(l) {
+        return [
+          `標題：${l.title || ''}`,
+          `情境：${l.situation || ''}`,
+          `日文：${l.japanese || ''}`,
+          `平假名：${l.hiragana || ''}`,
+          `中文：${l.chinese || ''}`,
+          `英文：${l.english || ''}`,
+          `表達比較：${l.comparison || ''}`,
+          `對照句：${l.contrastSentence || ''}`,
+          `替換日文：${l.altJapanese || ''}`,
+          `替換平假名：${l.altHiragana || ''}`,
+          `替換中文：${l.altChinese || ''}`,
+          `替換英文：${l.altEnglish || ''}`,
+          `當日單字＋解釋：${l.vocab || ''}`
+        ].join('\n');
+      }
 
       function renderMaterialsView(container) {
         const filteredLessons = state.lessons.filter(l => {
@@ -578,10 +647,15 @@
 
           ${materialsSubTab === 'import' ? `
           <section class="card p-5 mb-4">
-            <div class="inline-block px-3 py-1 rounded-lg bg-[#f3f3f3] text-[13px] font-medium text-[#111111] mb-3">
-              每日教材匯入
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="inline-block px-3 py-1 rounded-lg bg-[#f3f3f3] text-[13px] font-medium text-[#111111]">
+                ${editingLessonId ? '編輯已存教材' : '每日教材匯入'}
+              </div>
+              ${editingLessonId ? `
+                <button type="button" id="btn-cancel-edit" class="text-[13px] text-[#525252] underline">取消編輯</button>
+              ` : ''}
             </div>
-            <h2 class="text-[17.5px] font-semibold text-[#525252] mb-2">貼上今天的內容</h2>
+            <h2 class="text-[17.5px] font-semibold text-[#525252] mb-2">${editingLessonId ? '修改教材內容' : '貼上今天的內容'}</h2>
             <p class="text-[13.5px] text-[#737373] mb-3 leading-[1.6]">
               直接貼上整理好的教材欄位，系統會自動解析並保存於本機。
             </p>
@@ -613,7 +687,7 @@
                 <div class="text-[17px] font-bold text-[#111111] mb-2">${escapeHtml(previewParsed.title || '（未填標題）')}</div>
                 <div class="text-[14px] text-[#525252] mb-3 whitespace-pre-line">${escapeHtml(previewParsed.japanese)}</div>
                 <div class="flex gap-2">
-                  <button type="button" id="btn-confirm-save" class="btn-primary !py-2 !px-4 text-[14px]">確認儲存教材</button>
+                  <button type="button" id="btn-confirm-save" class="btn-primary !py-2 !px-4 text-[14px]">${editingLessonId ? '確認儲存修改' : '確認儲存教材'}</button>
                   <button type="button" id="btn-cancel-preview" class="btn-secondary !py-2 !px-4 text-[14px]">取消</button>
                 </div>
               </div>
@@ -636,6 +710,7 @@
                   <div class="text-[12.5px] text-[#767676] mb-0.5 tracking-wide">${escapeHtml(l.date)}</div>
                   <div class="text-[14.5px] font-medium text-[#404040] mb-2 leading-[1.35]">${escapeHtml(l.title)}</div>
                   <div class="flex gap-2">
+                    <button type="button" class="btn-secondary !py-1 !px-3 !rounded-[9px] text-[13px]" data-edit-id="${escapeHtml(l.id)}">編輯教材</button>
                     <button type="button" class="btn-secondary !py-1 !px-3 !rounded-[9px] text-[13px]" data-delete-id="${escapeHtml(l.id)}">刪除教材</button>
                     <button type="button" class="btn-secondary !py-1 !px-3 !rounded-[9px] text-[13px]" data-start-id="${escapeHtml(l.id)}">開始練習</button>
                   </div>
@@ -704,9 +779,40 @@
           });
         }
 
+        const cancelEditBtn = document.getElementById('btn-cancel-edit');
+        if (cancelEditBtn) {
+          cancelEditBtn.addEventListener('click', () => {
+            editingLessonId = null;
+            draftContent = '';
+            draftDate = todayISO();
+            previewParsed = null;
+            materialsSubTab = 'saved';
+            render();
+          });
+        }
+
         const confirmBtn = document.getElementById('btn-confirm-save');
         if (confirmBtn) {
           confirmBtn.addEventListener('click', () => {
+            if (editingLessonId) {
+              const target = state.lessons.find(l => l.id === editingLessonId);
+              if (target) {
+                Object.assign(target, {
+                  date: draftDate || target.date,
+                  ...previewParsed
+                });
+                state.activeId = target.id;
+              }
+              editingLessonId = null;
+              draftContent = '';
+              draftDate = todayISO();
+              previewParsed = null;
+              materialsSubTab = 'saved';
+              saveState();
+              render();
+              showToast('已更新教材');
+              return;
+            }
             const newLesson = {
               id: 'lesson-' + Date.now(),
               date: draftDate || todayISO(),
@@ -744,6 +850,20 @@
             }
           });
         }
+
+        container.querySelectorAll('[data-edit-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = state.lessons.find(l => l.id === btn.dataset.editId);
+            if (!target) return;
+            editingLessonId = target.id;
+            draftDate = target.date || todayISO();
+            draftContent = lessonToRawText(target);
+            previewParsed = null;
+            materialsSubTab = 'import';
+            renderMaterialsView(container);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
 
         container.querySelectorAll('[data-delete-id]').forEach(btn => {
           btn.addEventListener('click', () => {
