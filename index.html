@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>日語會話練習</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --bg: #f8f8f8;
+      --surface: #ffffff;
+      --surface-muted: #f3f3f3;
+      --border: #e2e2e2;
+      --border-strong: #111111;
+      --text: #111111;
+      --text-secondary: #525252;
+      --text-muted: #767676;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.6;
+    }
+
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 16px 16px 48px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .btn-primary {
+      background: #111111;
+      color: #ffffff;
+      border: 1px solid #111111;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      padding: 11px 18px;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:hover {
+      opacity: 0.88;
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: #111111;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      padding: 11px 18px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #f5f5f5;
+      border-color: #c8c8c8;
+    }
+
+    .btn-secondary.active {
+      background: #111111;
+      color: #ffffff;
+      border-color: #111111;
+    }
+
+    .tab-pill {
+      flex: 1;
+      background: #ffffff;
+      color: #111111;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 5px 6px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .tab-pill.active {
+      background: #111111;
+      color: #ffffff;
+      border-color: #111111;
+    }
+
+    select.lesson-select {
+      width: 100%;
+      appearance: none;
+      background-color: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 34px 6px 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #111111;
+      outline: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23111111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      text-overflow: ellipsis;
+    }
+
+    select.lesson-select:focus,
+    input[type="text"]:focus,
+    input[type="date"]:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #111111;
+    }
+
+    .masked-blur {
+      filter: blur(5px);
+      user-select: none;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+
+    .masked-blur.revealed {
+      filter: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #111111;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Summary Banner -->
+    <section class="card p-3.5 mb-2.5" style="background: #f3f3f3; border-color: #e0e0e0;">
+      <p class="text-[11.5px] text-[#525252] leading-[1.35] mb-1">每天一點，讓專業說得更自然</p>
+      <h1 class="text-[13px] font-medium text-[#525252] tracking-tight leading-[1.35] mb-1">
+        貼入每日教材・自動保存・每天 5 分鐘
+      </h1>
+      <p id="stats-bar" class="text-[12px] text-[#525252] leading-[1.35]"></p>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex gap-2 mb-3" aria-label="頁面切換">
+      <button type="button" class="tab-pill" data-tab="materials">教材</button>
+      <button type="button" class="tab-pill" data-tab="study">學習</button>
+      <button type="button" class="tab-pill" data-tab="vocab">單字表</button>
+      <button type="button" class="tab-pill" data-tab="practice">練習</button>
+    </nav>
+
+    <!-- Shared Active Lesson Bar -->
+    <section class="mb-3.5">
+      <div class="text-[13px] font-medium text-[#666666] mb-1">已存教材</div>
+      <div>
+        <select id="active-lesson-select" class="lesson-select" aria-label="選擇教材"></select>
+      </div>
+    </section>
+
+    <!-- Main View Container -->
+    <main id="main-view"></main>
+
+    <!-- Back to Top -->
+    <div class="mt-6 flex justify-center">
+      <button type="button" id="btn-back-to-top" class="btn-secondary !py-2 !px-5 text-[14px] inline-flex items-center gap-1.5">
+        <span>↑</span><span>回到頂層</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'jp_minimal_app_v1';
+
+      const BLANK_TEMPLATE = [
+        '標題：',
+        '情境：',
+        '日文：',
+        '平假名：',
+        '中文：',
+        '英文：',
+        '表達比較：',
+        '對照句：',
+        '替換日文：',
+        '替換平假名：',
+        '替換中文：',
+        '替換英文：',
+        '當日單字＋解釋：'
+      ].join('\n');
+
+      const DEFAULT_LESSONS = [
+        {
+          id: 'lesson-day20',
+          date: '2026-11-29',
+          title: '第20天｜送出模型前，先把待確認事項說清楚',
+          situation: '你向上司確認模型的送出時機，練習區分「整理問題」與「自行決定」。五動詞：洗い出す、まとめる、確かめる、送る、控える。重點文法：〜次第（⋯⋯一完成，就⋯⋯）。',
+          japanese: [
+            '①你：モデルの修正について、まだ確認が必要な点を洗い出して、一覧にまとめました。',
+            '②上司：ありがとうございます。設備担当に内容を確かめてから、モデルを送ってください。',
+            '③你：承知しました。回答が届き次第、必要な修正をして送ります。',
+            '④上司：お願いします。それまでは、未確定の部分を自己判断で変更するのは控えてください。'
+          ].join('\n'),
+          hiragana: [
+            '①もでるの しゅうせいについて、まだ かくにんが ひつような てんを あらいだして、いちらんに まとめました。',
+            '②ありがとうございます。せつびたんとうに ないようを たしかめてから、もでるを おくってください。',
+            '③しょうちしました。かいとうが とどきしだい、ひつような しゅうせいを して おくります。',
+            '④おねがいします。それまでは、みかくていの ぶぶんを じこはんだんで へんこうするのは ひかえてください。'
+          ].join('\n'),
+          chinese: [
+            '①關於模型修改，我已找出仍需確認的事項，並整理成清單。',
+            '②謝謝。請先向機電負責人確認內容，再送出模型。',
+            '③了解。一收到回覆，我就會進行必要的修改並送出。',
+            '④麻煩了。在那之前，請先避免自行判斷並修改尚未確定的部分。'
+          ].join('\n'),
+          english: [
+            '①I\'ve identified the points that still need clarification regarding the model revisions and compiled them into a list.',
+            '②Thank you. Please check the details with the building services coordinator before sending the model.',
+            '③Understood. As soon as the response arrives, I\'ll make the necessary revisions and send it.',
+            '④Thank you. Until then, please refrain from changing unresolved parts at your own discretion.'
+          ].join('\n'),
+          comparison: '「〜次第」用於正式商務場合，表示「一⋯⋯就立刻⋯⋯」（後接意志性動作）；日常口語較常說「〜たらすぐ」。「控える」比「やめる」更委婉客氣，常用於請對方暫緩某行為。',
+          contrastSentence: '設計変更が確定し次第、図面を更新します。',
+          altJapanese: '①図面の修正について、確認すべき点をリストアップしました。\n②構造担当に確認してから、データを共有してください。',
+          altHiragana: '①ずめんの しゅうせいについて、かくにんすべき てんを りすとあっぷ しました。\n②こうぞうたんとうに かくにんしてから、でーたを きょうゆう してください。',
+          altChinese: '①關於圖面修改，我已列出需要確認的項目。\n②請向結構負責人確認後，再分享檔案。',
+          altEnglish: '①I have listed the items that need to be checked regarding the drawing revisions.\n②Please share the data after confirming with the structural engineer.',
+          vocab: [
+            '洗い出す（あらいだす）：全面找出。將待確認事項逐項找出，避免遺漏。',
+            'まとめる（まとめる）：彙整、整理。將分散的問題整理成清單。',
+            '確かめる（たしかめる）：查證、確認。向負責人核實內容。',
+            '送る（おくる）：傳送、寄送。此處指送出模型或圖面文件。',
+            '控える（ひかえる）：克制、暫不進行。此處指先不要自行修改。',
+            '一覧（いちらん）：一覽表、清單。方便集中查看與追蹤事項。',
+            '設備担当（せつびたんとう）：機電負責人。負責設備相關內容的人員。',
+            '回答（かいとう）：回覆、答覆。對詢問事項提出的回答。',
+            '未確定（みかくてい）：尚未確定。內容仍待確認或決定。',
+            '自己判断（じこはんだん）：自行判斷。此處指未經相關人員確認就自行決定。'
+          ].join('\n'),
+          practicedCount: 1,
+          needsReview: false
+        },
+        {
+          id: 'lesson-day17',
+          date: '2026-11-27',
+          title: '第17天｜搬家打包，先留下今晚會用的東西',
+          situation: '和室友一起整理搬家紙箱，練習區分「先封箱」與「先留著」的日常表達。',
+          japanese: [
+            '①A：この箱、もうガムテープで閉めてもいい？',
+            '②B：あ、ちょっと待って。今夜使うものは別にしておきたいんだ。',
+            '③A：わかった。じゃあ歯ブラシと充電器は出しておくね。',
+            '④B：助かる！それ以外のキッチン用品は全部入れちゃって大丈夫。'
+          ].join('\n'),
+          hiragana: [
+            '①この はこ、もう がむてーぷで しめても いい？',
+            '②あ、ちょっと まって。こんや つかう ものは べつに しておきたいんだ。',
+            '③わかった。じゃあ はぶらしと じゅうでんきは だしておくね。',
+            '④たすかる！それいがいの きっちんようひんは ぜんぶ いれちゃって だいじょうぶ。'
+          ].join('\n'),
+          chinese: [
+            '①這個箱子已經可以用膠帶封起來了嗎？',
+            '②啊，等一下。我想把今晚會用到的東西另外放。',
+            '③知道了。那牙刷和充電器我先拿出來放著。',
+            '④幫大忙了！除此之外的廚房用品都可以全部裝進去。'
+          ].join('\n'),
+          english: [
+            '①Can I tape this box shut already?',
+            '②Oh, wait a second. I want to set aside the things we\'ll use tonight.',
+            '③Got it. Then I\'ll leave the toothbrushes and chargers out.',
+            '④Thanks, that helps! You can pack all the other kitchen items.'
+          ].join('\n'),
+          comparison: '「〜ておく」表示事先做好準備（如「出しておく」先拿出來放好）；口語中「〜てしまう」常縮音為「〜ちゃう」（如「入れちゃって」）。',
+          contrastSentence: '大事な書類だけは手元に置いておきます。',
+          altJapanese: '①この段ボール、先に封をしてもいいですか？',
+          altHiragana: '①この だんぼーる、さきに ふうを しても いいですか？',
+          altChinese: '①這個紙箱可以先封起來嗎？',
+          altEnglish: '①May I seal this cardboard box first?',
+          vocab: [
+            '閉める（しめる）：關上、封上。',
+            '別にする（べつにする）：另外分開放置。',
+            '充電器（じゅうでんき）：充電器。',
+            '出しておく（だしておく）：事先拿出來放著。',
+            'それ以外（それいがい）：除此之外。'
+          ].join('\n'),
+          practicedCount: 0,
+          needsReview: false
+        }
+      ];
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.lessons) && parsed.lessons.length > 0) {
+              return {
+                lessons: parsed.lessons,
+                activeId: parsed.activeId || parsed.lessons[0].id,
+                tab: parsed.tab || 'materials',
+                starredVocab: parsed.starredVocab && typeof parsed.starredVocab === 'object' ? parsed.starredVocab : {}
+              };
+            }
+          }
+        } catch (e) {}
+        return {
+          lessons: DEFAULT_LESSONS,
+          activeId: DEFAULT_LESSONS[0].id,
+          tab: 'materials',
+          starredVocab: {}
+        };
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            lessons: state.lessons,
+            activeId: state.activeId,
+            tab: state.tab,
+            starredVocab: state.starredVocab
+          }));
+        } catch (e) {}
+      }
+
+      const state = loadState();
+      let searchDateQuery = '';
+      let studyHideAnswers = false;
+      let studyLangTab = 'jp'; // 'jp' | 'hira' | 'zh' | 'en' 
+      let vocabScope = 'current'; // 'current' | 'all'
+      let vocabOnlyStarred = false;
+      let vocabMode = 'all'; // 'all' | 'hide-zh' | 'hide-jp'
+      let vocabSearch = '';
+      let practiceInputs = {}; // { [lessonId]: { [lineIdx]: text } }
+      let practiceChecked = {}; // { [lessonId]: { [lineIdx]: boolean } }
+      let practiceSource = 'main'; // 'main' | 'alt'
+
+      // Toast helper
+      let toastTimeout = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      // Speech synthesis helper
+      function speakJapanese(text) {
+        if (!('speechSynthesis' in window)) {
+          showToast('此瀏覽器不支援語音播放');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const cleaned = text
+          .replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, '')
+          .replace(/(你|上司|A|B|同事|客戶)：/g, '')
+          .trim();
+        if (!cleaned) return;
+        const utter = new SpeechSynthesisUtterance(cleaned);
+        utter.lang = 'ja-JP';
+        utter.rate = 0.92;
+        const voices = window.speechSynthesis.getVoices();
+        const jaVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+        if (jaVoice) utter.voice = jaVoice;
+        window.speechSynthesis.speak(utter);
+      }
+
+      function getActiveLesson() {
+        return state.lessons.find(l => l.id === state.activeId) || state.lessons[0];
+      }
+
+      function formatDateSlash(isoDate) {
+        if (!isoDate) return '';
+        return isoDate.replace(/-/g, '/');
+      }
+
+      function todayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      // Parse 13-field lesson text
+      function parseLessonText(rawText) {
+        const labels = [
+          { key: 'title', names: ['標題'] },
+          { key: 'situation', names: ['情境'] },
+          { key: 'japanese', names: ['日文'] },
+          { key: 'hiragana', names: ['平假名'] },
+          { key: 'chinese', names: ['中文'] },
+          { key: 'english', names: ['英文'] },
+          { key: 'comparison', names: ['表達比較'] },
+          { key: 'contrastSentence', names: ['對照句'] },
+          { key: 'altJapanese', names: ['替換日文'] },
+          { key: 'altHiragana', names: ['替換平假名'] },
+          { key: 'altChinese', names: ['替換中文'] },
+          { key: 'altEnglish', names: ['替換英文'] },
+          { key: 'vocab', names: ['當日單字＋解釋', '當日單字+解釋', '當日單字'] }
+        ];
+
+        const result = {
+          title: '',
+          situation: '',
+          japanese: '',
+          hiragana: '',
+          chinese: '',
+          english: '',
+          comparison: '',
+          contrastSentence: '',
+          altJapanese: '',
+          altHiragana: '',
+          altChinese: '',
+          altEnglish: '',
+          vocab: ''
+        };
+
+        const lines = rawText.replace(/\r\n/g, '\n').split('\n');
+        let currentKey = null;
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          let matched = false;
+          for (const field of labels) {
+            for (const name of field.names) {
+              const regex = new RegExp(`^${name.replace(/[+＋]/g, '[+＋]')}[：:]\\s*(.*)$`);
+              const m = trimmed.match(regex);
+              if (m) {
+                currentKey = field.key;
+                if (m[1]) {
+                  result[currentKey] = result[currentKey]
+                    ? result[currentKey] + '\n' + m[1].trim()
+                    : m[1].trim();
+                }
+                matched = true;
+                break;
+              }
+            }
+            if (matched) break;
+          }
+          if (!matched && currentKey) {
+            if (trimmed !== '' || result[currentKey] !== '') {
+              result[currentKey] = result[currentKey]
+                ? result[currentKey] + '\n' + line.trimEnd()
+                : line.trimEnd();
+            }
+          }
+        }
+
+        Object.keys(result).forEach(k => {
+          result[k] = result[k].trim();
+        });
+
+        return result;
+      }
+
+      // Split numbered or newline-separated sentences cleanly
+      function splitLines(text) {
+        if (!text) return [];
+        const rawLines = text.split('\n').map(s => s.trim()).filter(Boolean);
+        if (rawLines.length > 1) return rawLines;
+        // Fallback if pasted on one line with ①②③④
+        const byCircle = text.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/).map(s => s.trim()).filter(Boolean);
+        return byCircle.length ? byCircle : rawLines;
+      }
+
+      // Parse vocabulary entries
+      function parseVocabLines(vocabText, lessonTitle, lessonDate) {
+        if (!vocabText) return [];
+        return vocabText
+          .split('\n')
+          .map(line => line.replace(/^[・•\-\*]\s*/, '').trim())
+          .filter(Boolean)
+          .map((line, idx) => {
+            const sepMatch = line.match(/^([^：:]+)[：:](.*)$/);
+            let wordPart = sepMatch ? sepMatch[1].trim() : line;
+            let meaningPart = sepMatch ? sepMatch[2].trim() : '';
+            const kanaMatch = wordPart.match(/^(.*?)[（(]([^）)]+)[）)]$/);
+            const word = kanaMatch ? kanaMatch[1].trim() : wordPart;
+            const reading = kanaMatch ? kanaMatch[2].trim() : '';
+            return {
+              id: `${lessonDate}-${idx}-${word}`,
+              word,
+              reading,
+              fullJapanese: wordPart,
+              meaning: meaningPart,
+              lessonTitle,
+              lessonDate
+            };
+          });
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Render top stats and shared dropdown
+      function renderHeader() {
+        const totalLessons = state.lessons.length;
+        const totalPracticed = state.lessons.reduce((sum, l) => sum + (l.practicedCount || 0), 0);
+        const needReview = state.lessons.filter(l => l.needsReview).length;
+        document.getElementById('stats-bar').textContent =
+          `已存 ${totalLessons} 份教材 / 已練習 ${totalPracticed} 次 / 待加強 ${needReview} 份`;
+
+        document.querySelectorAll('.tab-pill').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === state.tab);
+        });
+
+        const select = document.getElementById('active-lesson-select');
+        select.innerHTML = state.lessons.map(l => {
+          const selected = l.id === state.activeId ? 'selected' : '';
+          return `<option value="${escapeHtml(l.id)}" ${selected}>${escapeHtml(l.date)}・${escapeHtml(l.title)}</option>`;
+        }).join('');
+      }
+
+      // VIEW 1: 教材
+      let materialsSubTab = 'import'; // 'import' | 'saved'
+      let draftContent = '';
+      let draftDate = todayISO();
+      let previewParsed = null;
+
+      function renderMaterialsView(container) {
+        const filteredLessons = state.lessons.filter(l => {
+          if (!searchDateQuery.trim()) return true;
+          const q = searchDateQuery.trim().toLowerCase();
+          return l.date.toLowerCase().includes(q) || l.title.toLowerCase().includes(q);
+        });
+
+        container.innerHTML = `
+          <!-- Materials Sub-tabs -->
+          <div class="flex flex-wrap gap-1.5 mb-3" role="tablist" aria-label="教材分頁切換">
+            <button type="button" data-msub="import" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${materialsSubTab === 'import' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">匯入教材</button>
+            <button type="button" data-msub="saved" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${materialsSubTab === 'saved' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">已存教材 (${state.lessons.length})</button>
+          </div>
+
+          ${materialsSubTab === 'import' ? `
+          <section class="card p-5 mb-4">
+            <div class="inline-block px-3 py-1 rounded-lg bg-[#f3f3f3] text-[13px] font-medium text-[#111111] mb-3">
+              每日教材匯入
+            </div>
+            <h2 class="text-[17.5px] font-semibold text-[#525252] mb-2">貼上今天的內容</h2>
+            <p class="text-[13.5px] text-[#737373] mb-3 leading-[1.6]">
+              直接貼上整理好的教材欄位，系統會自動解析並保存於本機。
+            </p>
+            <p class="text-[13px] text-[#767676] leading-[1.65] mb-5">
+              必填：標題、情境、日文、平假名、中文、英文、表達比較。對照句、替換句與當日單字＋解釋可留空。單字可逐行填寫，例如「干渉（かんしょう）：碰撞、干涉」。
+            </p>
+
+            <div class="flex items-center gap-4 mb-4">
+              <label for="material-date" class="text-[15px] font-medium text-[#111111] whitespace-nowrap">教材日期</label>
+              <input id="material-date" type="date" value="${escapeHtml(draftDate)}"
+                class="border border-[#e2e2e2] rounded-xl px-4 py-2.5 text-[16px] text-[#111111] bg-white" />
+            </div>
+
+            <div class="mb-4">
+              <label for="material-textarea" class="block text-[15px] font-medium text-[#111111] mb-2">教材內容</label>
+              <textarea id="material-textarea" rows="8"
+                placeholder="貼上含「標題：」「日文：」等欄位的教材..."
+                class="w-full border border-[#e2e2e2] rounded-xl p-3.5 text-[15px] leading-[1.65] text-[#111111] placeholder-[#a3a3a3] bg-white resize-y">${escapeHtml(draftContent)}</textarea>
+            </div>
+
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" id="btn-insert-blank" class="btn-secondary !py-1.5 !px-3.5 !rounded-[10px] text-[13.5px]">帶入空白格式</button>
+              <button type="button" id="btn-preview-save" class="btn-primary !py-1.5 !px-3.5 !rounded-[10px] text-[13.5px]">預覽並儲存</button>
+            </div>
+
+            ${previewParsed ? `
+              <div class="mt-5 pt-5 border-t border-[#e2e2e2]">
+                <div class="text-[13px] font-medium text-[#767676] mb-1">解析預覽</div>
+                <div class="text-[17px] font-bold text-[#111111] mb-2">${escapeHtml(previewParsed.title || '（未填標題）')}</div>
+                <div class="text-[14px] text-[#525252] mb-3 whitespace-pre-line">${escapeHtml(previewParsed.japanese)}</div>
+                <div class="flex gap-2">
+                  <button type="button" id="btn-confirm-save" class="btn-primary !py-2 !px-4 text-[14px]">確認儲存教材</button>
+                  <button type="button" id="btn-cancel-preview" class="btn-secondary !py-2 !px-4 text-[14px]">取消</button>
+                </div>
+              </div>
+            ` : ''}
+          </section>
+          ` : `
+          <section class="card p-4 mb-4">
+            <h3 class="text-[15.5px] font-semibold text-[#666666] mb-1.5">已存教材</h3>
+            <div class="flex items-center gap-2 mb-2">
+              <label for="search-date-input" class="text-[13.5px] text-[#525252] whitespace-nowrap">依教材日期搜尋</label>
+              <input id="search-date-input" type="text" value="${escapeHtml(searchDateQuery)}" placeholder="例如 2026-11 或關鍵字"
+                class="flex-1 min-w-0 border border-[#e2e2e2] rounded-[9px] px-2.5 py-1 text-[13.5px] bg-white text-[#111111]" />
+            </div>
+
+            <div class="divide-y divide-[#e2e2e2]">
+              ${filteredLessons.length === 0 ? `
+                <div class="py-6 text-center text-[14px] text-[#767676]">找不到符合條件的教材</div>
+              ` : filteredLessons.map(l => `
+                <div class="py-2.5">
+                  <div class="text-[12.5px] text-[#767676] mb-0.5 tracking-wide">${escapeHtml(l.date)}</div>
+                  <div class="text-[14.5px] font-medium text-[#404040] mb-2 leading-[1.35]">${escapeHtml(l.title)}</div>
+                  <div class="flex gap-2">
+                    <button type="button" class="btn-secondary !py-1 !px-3 !rounded-[9px] text-[13px]" data-delete-id="${escapeHtml(l.id)}">刪除教材</button>
+                    <button type="button" class="btn-secondary !py-1 !px-3 !rounded-[9px] text-[13px]" data-start-id="${escapeHtml(l.id)}">開始練習</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="card p-4">
+            <div class="text-[15px] font-bold text-[#111111] mb-1">資料備份</div>
+            <p class="text-[13px] text-[#767676] mb-3">教材與星號單字皆保存於本機，建議定期匯出備份。</p>
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" id="btn-export-backup" class="btn-secondary !py-1.5 !px-3.5 !rounded-[10px] text-[14px]">匯出備份 (.json)</button>
+              <button type="button" id="btn-import-backup" class="btn-secondary !py-1.5 !px-3.5 !rounded-[10px] text-[14px]">匯入還原</button>
+              <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" />
+            </div>
+          </section>
+          `}
+        `;
+
+        container.querySelectorAll('[data-msub]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            materialsSubTab = btn.dataset.msub;
+            renderMaterialsView(container);
+          });
+        });
+
+        const dateEl = document.getElementById('material-date');
+        if (dateEl) {
+          dateEl.addEventListener('change', (e) => {
+            draftDate = e.target.value;
+          });
+        }
+
+        const textareaEl = document.getElementById('material-textarea');
+        if (textareaEl) {
+          textareaEl.addEventListener('input', (e) => {
+            draftContent = e.target.value;
+          });
+        }
+
+        const blankBtn = document.getElementById('btn-insert-blank');
+        if (blankBtn) {
+          blankBtn.addEventListener('click', () => {
+            draftContent = BLANK_TEMPLATE;
+            previewParsed = null;
+            render();
+            showToast('已帶入 13 項空白格式');
+          });
+        }
+
+        const previewBtn = document.getElementById('btn-preview-save');
+        if (previewBtn) {
+          previewBtn.addEventListener('click', () => {
+            if (!draftContent.trim()) {
+              showToast('請先貼上教材內容');
+              return;
+            }
+            const parsed = parseLessonText(draftContent);
+            if (!parsed.title || !parsed.japanese) {
+              showToast('請至少填寫「標題：」與「日文：」');
+              return;
+            }
+            previewParsed = parsed;
+            render();
+          });
+        }
+
+        const confirmBtn = document.getElementById('btn-confirm-save');
+        if (confirmBtn) {
+          confirmBtn.addEventListener('click', () => {
+            const newLesson = {
+              id: 'lesson-' + Date.now(),
+              date: draftDate || todayISO(),
+              ...previewParsed,
+              practicedCount: 0,
+              needsReview: false
+            };
+            state.lessons.unshift(newLesson);
+            state.activeId = newLesson.id;
+            draftContent = '';
+            previewParsed = null;
+            saveState();
+            render();
+            showToast('已儲存今日教材');
+          });
+        }
+
+        const cancelBtn = document.getElementById('btn-cancel-preview');
+        if (cancelBtn) {
+          cancelBtn.addEventListener('click', () => {
+            previewParsed = null;
+            render();
+          });
+        }
+
+        const searchEl = document.getElementById('search-date-input');
+        if (searchEl) {
+          searchEl.addEventListener('input', (e) => {
+            searchDateQuery = e.target.value;
+            renderMaterialsView(container);
+            const input = document.getElementById('search-date-input');
+            if (input) {
+              input.focus();
+              input.setSelectionRange(input.value.length, input.value.length);
+            }
+          });
+        }
+
+        container.querySelectorAll('[data-delete-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.deleteId;
+            if (state.lessons.length <= 1) {
+              showToast('至少需保留一份教材');
+              return;
+            }
+            state.lessons = state.lessons.filter(l => l.id !== id);
+            if (state.activeId === id) {
+              state.activeId = state.lessons[0].id;
+            }
+            saveState();
+            render();
+            showToast('已刪除教材');
+          });
+        });
+
+        container.querySelectorAll('[data-start-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeId = btn.dataset.startId;
+            state.tab = 'study';
+            saveState();
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        const exportBtn = document.getElementById('btn-export-backup');
+        if (exportBtn) {
+          exportBtn.addEventListener('click', () => {
+          const payload = {
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            lessons: state.lessons,
+            starredVocab: state.starredVocab
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `jp-practice-backup-${todayISO()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('已匯出備份檔案');
+        });
+
+        }
+
+        const importInput = document.getElementById('import-file-input');
+        const importBtn = document.getElementById('btn-import-backup');
+        if (importBtn && importInput) {
+          importBtn.addEventListener('click', () => {
+            importInput.click();
+          });
+
+          importInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              try {
+                const data = JSON.parse(reader.result);
+                if (!data || !Array.isArray(data.lessons) || data.lessons.length === 0) {
+                  showToast('備份格式不正確');
+                  return;
+                }
+                state.lessons = data.lessons;
+                state.activeId = data.lessons[0].id;
+                if (data.starredVocab && typeof data.starredVocab === 'object') {
+                  state.starredVocab = data.starredVocab;
+                }
+                saveState();
+                render();
+                showToast(`已還原 ${data.lessons.length} 份教材`);
+              } catch (err) {
+                showToast('讀取備份失敗');
+              }
+            };
+            reader.readAsText(file);
+            importInput.value = '';
+          });
+        }
+      }
+
+      // VIEW 2: 學習
+      function renderStudyView(container) {
+        const lesson = getActiveLesson();
+        if (!lesson) return;
+
+        const vocabList = parseVocabLines(lesson.vocab, lesson.title, lesson.date);
+        const jpLines = splitLines(lesson.japanese);
+        const hiraLines = splitLines(lesson.hiragana);
+        const zhLines = splitLines(lesson.chinese);
+        const enLines = splitLines(lesson.english);
+
+        container.innerHTML = `
+          <article class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[13.5px] text-[#767676]">1 / 4・朗讀</span>
+              <button type="button" id="toggle-review-flag" class="text-[13px] px-2.5 py-1 rounded-lg border ${lesson.needsReview ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#525252] border-[#e2e2e2]'}">
+                ${lesson.needsReview ? '已標記待加強' : '標記待加強'}
+              </button>
+            </div>
+
+            <h2 class="text-[15px] font-bold text-[#111111] leading-[1.4] mb-2.5">${escapeHtml(lesson.title)}</h2>
+
+            ${lesson.situation ? `
+              <p class="text-[13.5px] text-[#525252] leading-[1.6] mb-4">${escapeHtml(lesson.situation)}</p>
+            ` : ''}
+
+            <!-- Top Language Tabs (above text) -->
+            <div class="flex flex-wrap gap-1.5 mb-3" role="tablist" aria-label="語言切換">
+              <button type="button" data-slang="jp" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${studyLangTab === 'jp' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">原文</button>
+              <button type="button" data-slang="hira" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${studyLangTab === 'hira' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">平假名</button>
+              <button type="button" data-slang="zh" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${studyLangTab === 'zh' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">中文</button>
+              <button type="button" data-slang="en" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${studyLangTab === 'en' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">英文</button>
+            </div>
+
+            <!-- Switched Content -->
+            <div class="mb-4">
+              ${studyLangTab === 'jp' ? (
+                studyHideAnswers
+                  ? `<p class="text-[14.5px] text-[#767676] py-3">已隱藏原文，請試著唸出對話或切換至中文／英文提示。</p>`
+                  : `<div class="space-y-2.5 text-[20px] text-[#111111] leading-[1.7] font-normal">
+                      ${jpLines.map(line => {
+                        const m = line.match(/^([^：:]+[：:])(.*)$/);
+                        if (m) {
+                          return `<p><span>${escapeHtml(m[1])}</span><span style="background-color:#FFF9DB;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 4px;border-radius:4px;">${escapeHtml(m[2])}</span></p>`;
+                        }
+                        return `<p><span style="background-color:#FFF9DB;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 4px;border-radius:4px;">${escapeHtml(line)}</span></p>`;
+                      }).join('')}
+                    </div>`
+              ) : studyLangTab === 'hira' ? (
+                studyHideAnswers
+                  ? `<p class="text-[14.5px] text-[#767676] py-3">已隱藏平假名，請試著唸出對話或切換至中文／英文提示。</p>`
+                  : (hiraLines.length
+                      ? `<p class="text-[15.5px] text-[#262626] leading-[1.75]">${escapeHtml(hiraLines.join(' '))}</p>`
+                      : `<p class="text-[14.5px] text-[#767676]">無平假名內容</p>`)
+              ) : studyLangTab === 'zh' ? (
+                zhLines.length
+                  ? `<p class="text-[16px] text-[#111111] leading-[1.75]">${escapeHtml(zhLines.join(' '))}</p>`
+                  : `<p class="text-[14.5px] text-[#767676]">無中文內容</p>`
+              ) : studyLangTab === 'en' ? (
+                enLines.length
+                  ? `<p class="text-[14.5px] text-[#404040] leading-[1.65]">${escapeHtml(enLines.join(' '))}</p>`
+                  : `<p class="text-[14.5px] text-[#767676]">無英文內容</p>`
+              ) : studyLangTab === 'alt' ? (
+                (lesson.comparison || lesson.contrastSentence || lesson.altJapanese) ? `
+                  <div class="space-y-4">
+                    ${lesson.comparison ? `
+                      <div>
+                        <div class="text-[13.5px] font-semibold text-[#111111] mb-1">表達比較</div>
+                        <p class="text-[14.5px] text-[#262626] leading-[1.65] whitespace-pre-line">${escapeHtml(lesson.comparison)}</p>
+                      </div>
+                    ` : ''}
+                    ${lesson.contrastSentence ? `
+                      <div>
+                        <div class="text-[13.5px] font-semibold text-[#111111] mb-1">對照句</div>
+                        <p class="text-[15px] text-[#111111] leading-[1.65] whitespace-pre-line">${escapeHtml(lesson.contrastSentence)}</p>
+                      </div>
+                    ` : ''}
+                    ${lesson.altJapanese ? `
+                      <div class="bg-[#f7f7f7] rounded-xl p-3.5 space-y-2 border border-[#eaeaea]">
+                        <div class="text-[13.5px] font-semibold text-[#111111]">替換句</div>
+                        <p class="text-[15.5px] text-[#111111] leading-[1.65] whitespace-pre-line">${escapeHtml(lesson.altJapanese)}</p>
+                        ${lesson.altHiragana ? `<p class="text-[14px] text-[#525252] leading-[1.6] whitespace-pre-line">${escapeHtml(lesson.altHiragana)}</p>` : ''}
+                        ${lesson.altChinese ? `<p class="text-[14.5px] text-[#262626] leading-[1.65] whitespace-pre-line">${escapeHtml(lesson.altChinese)}</p>` : ''}
+                        ${lesson.altEnglish ? `<p class="text-[13.5px] text-[#525252] leading-[1.6] whitespace-pre-line">${escapeHtml(lesson.altEnglish)}</p>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : `<p class="text-[14.5px] text-[#767676]">無表達比較或替換句內容</p>`
+              ) : (
+                vocabList.length ? `
+                  <div class="rounded-xl p-4" style="background: #f3f3f3;">
+                    <h3 class="text-[15px] font-bold text-[#111111] mb-2.5">當日單字＋解釋</h3>
+                    <ul class="space-y-2.5">
+                      ${vocabList.map(v => `
+                        <li class="text-[14.5px] leading-[1.6] text-[#111111]">
+                          <span class="font-medium">・${escapeHtml(v.fullJapanese)}</span>${v.meaning ? `：${escapeHtml(v.meaning)}` : ''}
+                        </li>
+                      `).join('')}
+                    </ul>
+                  </div>
+                ` : `<p class="text-[14.5px] text-[#767676]">無當日單字內容</p>`
+              )}
+            </div>
+
+            <!-- Extra Tabs (below text) -->
+            <div class="flex flex-wrap gap-1.5 mb-4" role="tablist" aria-label="延伸內容切換">
+              <button type="button" data-slang="alt" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${studyLangTab === 'alt' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">替換句</button>
+              <button type="button" data-slang="vocab" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${studyLangTab === 'vocab' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">當日單字</button>
+            </div>
+
+            <div class="mb-4">
+              <button type="button" id="btn-play-jp" class="btn-secondary !py-2 !px-3.5 text-[14px] inline-flex items-center gap-2">
+                <span>▶</span><span>播放日文</span>
+              </button>
+            </div>
+
+            <button type="button" id="btn-toggle-hide" class="btn-primary w-full py-3 text-[15.5px]">
+              ${studyHideAnswers ? '顯示日文與平假名' : '朗讀完成，隱藏答案'}
+            </button>
+          </article>
+        `;
+
+        container.querySelectorAll('[data-slang]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            studyLangTab = btn.dataset.slang;
+            renderStudyView(container);
+          });
+        });
+
+        document.getElementById('btn-play-jp').addEventListener('click', () => {
+          speakJapanese(lesson.japanese);
+        });
+
+        document.getElementById('toggle-review-flag').addEventListener('click', () => {
+          lesson.needsReview = !lesson.needsReview;
+          saveState();
+          render();
+        });
+
+        document.getElementById('btn-toggle-hide').addEventListener('click', () => {
+          if (!studyHideAnswers) {
+            lesson.practicedCount = (lesson.practicedCount || 0) + 1;
+            saveState();
+          }
+          studyHideAnswers = !studyHideAnswers;
+          render();
+        });
+      }
+
+      // VIEW 3: 單字表
+      function renderVocabView(container) {
+        const activeLesson = getActiveLesson();
+        let items = [];
+
+        if (vocabScope === 'current' && activeLesson) {
+          items = parseVocabLines(activeLesson.vocab, activeLesson.title, activeLesson.date);
+        } else {
+          state.lessons.forEach(l => {
+            items = items.concat(parseVocabLines(l.vocab, l.title, l.date));
+          });
+        }
+
+        const starredCount = items.filter(v => Boolean(state.starredVocab[v.fullJapanese])).length;
+
+        if (vocabOnlyStarred) {
+          items = items.filter(v => Boolean(state.starredVocab[v.fullJapanese]));
+        }
+
+        if (vocabSearch.trim()) {
+          const q = vocabSearch.trim().toLowerCase();
+          items = items.filter(v =>
+            v.fullJapanese.toLowerCase().includes(q) ||
+            v.meaning.toLowerCase().includes(q)
+          );
+        }
+
+        container.innerHTML = `
+          <section class="card p-5">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h2 class="text-[19px] font-bold text-[#111111]">單字表</h2>
+              <span class="text-[13.5px] text-[#767676]">共 ${items.length} 個</span>
+            </div>
+
+            <!-- Scope & Star Filter -->
+            <div class="flex gap-1.5 mb-2">
+              <button type="button" class="btn-secondary !py-1 !px-2 !rounded-[9px] text-[12px] whitespace-nowrap flex-1 ${vocabScope === 'current' ? 'active' : ''}" data-scope="current">目前教材</button>
+              <button type="button" class="btn-secondary !py-1 !px-2 !rounded-[9px] text-[12px] whitespace-nowrap flex-1 ${vocabScope === 'all' ? 'active' : ''}" data-scope="all">全部教材</button>
+              <button type="button" id="btn-vocab-starred-filter" class="btn-secondary !py-1 !px-2 !rounded-[9px] text-[12px] whitespace-nowrap flex-1 ${vocabOnlyStarred ? 'active' : ''}">★ 待加強 (${starredCount})</button>
+            </div>
+
+            <!-- Visibility Toggles -->
+            <div class="flex gap-1.5 mb-3.5">
+              <button type="button" class="btn-secondary !py-1 !px-2 !rounded-[9px] text-[12px] whitespace-nowrap flex-1 ${vocabMode === 'all' ? 'active' : ''}" data-vmode="all">全部顯示</button>
+              <button type="button" class="btn-secondary !py-1 !px-2 !rounded-[9px] text-[12px] whitespace-nowrap flex-1 ${vocabMode === 'hide-zh' ? 'active' : ''}" data-vmode="hide-zh">隱藏中文</button>
+              <button type="button" class="btn-secondary !py-1 !px-2 !rounded-[9px] text-[12px] whitespace-nowrap flex-1 ${vocabMode === 'hide-jp' ? 'active' : ''}" data-vmode="hide-jp">隱藏日文</button>
+            </div>
+
+            <div class="mb-4">
+              <input id="vocab-search-input" type="text" value="${escapeHtml(vocabSearch)}" placeholder="搜尋日文或中文解釋..."
+                class="w-full border border-[#e2e2e2] rounded-xl px-3.5 py-2.5 text-[15px] bg-white text-[#111111]" />
+            </div>
+
+            ${(vocabMode !== 'all') ? `
+              <p class="text-[13px] text-[#767676] mb-3">提示：點擊模糊遮罩可單獨查看該項內容。</p>
+            ` : ''}
+
+            <div class="divide-y divide-[#e2e2e2]">
+              ${items.length === 0 ? `
+                <div class="py-8 text-center text-[15px] text-[#767676]">目前沒有符合的單字</div>
+              ` : items.map(v => `
+                <div class="py-3.5 flex items-start justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[16.5px] font-semibold text-[#111111] leading-[1.5] ${vocabMode === 'hide-jp' ? 'masked-blur' : ''}" data-peek>
+                      ${escapeHtml(v.word)}${v.reading ? `<span class="text-[14px] font-normal text-[#525252] ml-1.5">（${escapeHtml(v.reading)}）</span>` : ''}
+                    </div>
+                    <div class="text-[15px] text-[#404040] leading-[1.6] mt-1 ${vocabMode === 'hide-zh' ? 'masked-blur' : ''}" data-peek>
+                      ${escapeHtml(v.meaning || '—')}
+                    </div>
+                    ${vocabScope === 'all' ? `
+                      <div class="text-[12.5px] text-[#888888] mt-1">${escapeHtml(v.lessonDate)}</div>
+                    ` : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" class="btn-secondary !py-1.5 !px-2.5 !rounded-[10px] text-[14px] ${state.starredVocab[v.fullJapanese] ? '!border-[#111111] text-[#111111]' : 'text-[#a3a3a3]'}" data-star="${escapeHtml(v.fullJapanese)}" aria-label="標記待加強">
+                      ${state.starredVocab[v.fullJapanese] ? '★' : '☆'}
+                    </button>
+                    <button type="button" class="btn-secondary !py-1.5 !px-3 !rounded-[10px] text-[13.5px]" data-speak="${escapeHtml(v.word)}" aria-label="播放發音">
+                      ▶
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `;
+
+        container.querySelectorAll('[data-scope]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            vocabScope = btn.dataset.scope;
+            renderVocabView(container);
+          });
+        });
+
+        document.getElementById('btn-vocab-starred-filter').addEventListener('click', () => {
+          vocabOnlyStarred = !vocabOnlyStarred;
+          renderVocabView(container);
+        });
+
+        container.querySelectorAll('[data-star]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.star;
+            if (state.starredVocab[key]) {
+              delete state.starredVocab[key];
+            } else {
+              state.starredVocab[key] = true;
+            }
+            saveState();
+            renderVocabView(container);
+          });
+        });
+
+        container.querySelectorAll('[data-vmode]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            vocabMode = btn.dataset.vmode;
+            renderVocabView(container);
+          });
+        });
+
+        document.getElementById('vocab-search-input').addEventListener('input', (e) => {
+          vocabSearch = e.target.value;
+          renderVocabView(container);
+          const input = document.getElementById('vocab-search-input');
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+        });
+
+        container.querySelectorAll('[data-peek]').forEach(el => {
+          el.addEventListener('click', () => {
+            if (el.classList.contains('masked-blur')) {
+              el.classList.toggle('revealed');
+            }
+          });
+        });
+
+        container.querySelectorAll('[data-speak]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            speakJapanese(btn.dataset.speak);
+          });
+        });
+      }
+
+      // VIEW 4: 練習（中英逐條翻譯 → 對答案）
+      function renderPracticeView(container) {
+        const lesson = getActiveLesson();
+        if (!lesson) return;
+
+        const hasAlt = Boolean(lesson.altJapanese && (lesson.altChinese || lesson.altEnglish));
+        const jpLines = splitLines(practiceSource === 'alt' && hasAlt ? lesson.altJapanese : lesson.japanese);
+        const hiraLines = splitLines(practiceSource === 'alt' && hasAlt ? lesson.altHiragana : lesson.hiragana);
+        const zhLines = splitLines(practiceSource === 'alt' && hasAlt ? lesson.altChinese : lesson.chinese);
+        const enLines = splitLines(practiceSource === 'alt' && hasAlt ? lesson.altEnglish : lesson.english);
+
+        const count = Math.max(zhLines.length, enLines.length, jpLines.length);
+        const keyPrefix = `${lesson.id}_${practiceSource}`;
+        if (!practiceInputs[keyPrefix]) practiceInputs[keyPrefix] = {};
+        if (!practiceChecked[keyPrefix]) practiceChecked[keyPrefix] = {};
+
+        container.innerHTML = `
+          <section class="card p-5">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[13.5px] text-[#767676]">逐條中翻日練習</span>
+              ${hasAlt ? `
+                <div class="flex gap-1.5">
+                  <button type="button" class="btn-secondary !py-1 !px-2.5 text-[13px] ${practiceSource === 'main' ? 'active' : ''}" data-psrc="main">主句</button>
+                  <button type="button" class="btn-secondary !py-1 !px-2.5 text-[13px] ${practiceSource === 'alt' ? 'active' : ''}" data-psrc="alt">替換句</button>
+                </div>
+              ` : ''}
+            </div>
+
+            <h2 class="text-[15px] font-bold text-[#525252] leading-[1.4] mb-2">${escapeHtml(lesson.title)}</h2>
+            ${lesson.situation ? `<p class="text-[13.5px] text-[#737373] leading-[1.6] mb-4">${escapeHtml(lesson.situation)}</p>` : ''}
+
+            <div class="space-y-5">
+              ${Array.from({ length: count }).map((_, idx) => {
+                const zh = zhLines[idx] || '';
+                const en = enLines[idx] || '';
+                const jp = jpLines[idx] || '';
+                const hira = hiraLines[idx] || '';
+                const userVal = practiceInputs[keyPrefix][idx] || '';
+                const isChecked = Boolean(practiceChecked[keyPrefix][idx]);
+
+                const norm = (s) => s.replace(/[①②③④⑤⑥⑦⑧⑨⑩\s。、．，,.！!？?「」]/g, '').replace(/(你|上司|A|B)：/g, '');
+                const isExact = isChecked && norm(userVal) && norm(userVal) === norm(jp);
+
+                return `
+                  <div class="pt-4 border-t border-[#e2e2e2] first:pt-0 first:border-t-0">
+                    <div class="rounded-xl p-3 mb-2.5 space-y-1.5" style="background-color:#FFF9DB;">
+                      ${zh ? `<p class="text-[15.5px] font-medium text-[#111111] leading-[1.65]">${escapeHtml(zh)}</p>` : ''}
+                      ${en ? `<p class="text-[15.5px] text-[#404040] leading-[1.65]">${escapeHtml(en)}</p>` : ''}
+                    </div>
+
+                    <textarea rows="2" data-pinput="${idx}" placeholder="請輸入你的日文翻譯..."
+                      class="w-full border border-[#e2e2e2] rounded-xl p-3 text-[15.5px] leading-[1.6] text-[#111111] bg-white mb-2.5 resize-y">${escapeHtml(userVal)}</textarea>
+
+                    <div class="flex items-center justify-between gap-2">
+                      <button type="button" class="btn-secondary !py-1.5 !px-3.5 text-[14px]" data-pcheck="${idx}">
+                        ${isChecked ? '隱藏答案' : '對答案'}
+                      </button>
+                      ${isChecked ? `
+                        <button type="button" class="btn-secondary !py-1.5 !px-3 text-[13.5px]" data-pspeak="${idx}">▶ 播放正解</button>
+                      ` : ''}
+                    </div>
+
+                    ${isChecked ? `
+                      <div class="mt-3 p-3.5 rounded-xl bg-[#f3f3f3] border border-[#e5e5e5]">
+                        <div class="flex items-center justify-between mb-1">
+                          <span class="text-[12.5px] font-semibold text-[#525252]">參考日文</span>
+                          ${userVal.trim() ? `
+                            <span class="text-[12.5px] font-medium text-[#111111]">${isExact ? '完全一致' : '請核對差異'}</span>
+                          ` : ''}
+                        </div>
+                        <p class="text-[16.5px] font-medium text-[#111111] leading-[1.65] mb-1">${escapeHtml(jp)}</p>
+                        ${hira ? `<p class="text-[14px] text-[#525252] leading-[1.6]">${escapeHtml(hira)}</p>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-[#e2e2e2] flex flex-wrap gap-2.5">
+              <button type="button" id="btn-check-all" class="btn-primary flex-1">全部對答案</button>
+              <button type="button" id="btn-reset-practice" class="btn-secondary">清空重練</button>
+            </div>
+          </section>
+        `;
+
+        container.querySelectorAll('[data-psrc]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            practiceSource = btn.dataset.psrc;
+            renderPracticeView(container);
+          });
+        });
+
+        container.querySelectorAll('[data-pinput]').forEach(ta => {
+          ta.addEventListener('input', (e) => {
+            practiceInputs[keyPrefix][ta.dataset.pinput] = e.target.value;
+          });
+        });
+
+        container.querySelectorAll('[data-pcheck]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = btn.dataset.pcheck;
+            practiceChecked[keyPrefix][idx] = !practiceChecked[keyPrefix][idx];
+            renderPracticeView(container);
+          });
+        });
+
+        container.querySelectorAll('[data-pspeak]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.pspeak);
+            if (jpLines[idx]) speakJapanese(jpLines[idx]);
+          });
+        });
+
+        document.getElementById('btn-check-all').addEventListener('click', () => {
+          for (let i = 0; i < count; i++) {
+            practiceChecked[keyPrefix][i] = true;
+          }
+          lesson.practicedCount = (lesson.practicedCount || 0) + 1;
+          saveState();
+          renderHeader();
+          renderPracticeView(container);
+          showToast('已顯示全部參考答案');
+        });
+
+        document.getElementById('btn-reset-practice').addEventListener('click', () => {
+          practiceInputs[keyPrefix] = {};
+          practiceChecked[keyPrefix] = {};
+          renderPracticeView(container);
+          showToast('已清空本頁練習');
+        });
+      }
+
+      function render() {
+        renderHeader();
+        const main = document.getElementById('main-view');
+        if (state.tab === 'materials') renderMaterialsView(main);
+        else if (state.tab === 'study') renderStudyView(main);
+        else if (state.tab === 'vocab') renderVocabView(main);
+        else if (state.tab === 'practice') renderPracticeView(main);
+      }
+
+      // Global event bindings
+      document.querySelectorAll('.tab-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tab = btn.dataset.tab;
+          saveState();
+          render();
+        });
+      });
+
+      document.getElementById('active-lesson-select').addEventListener('change', (e) => {
+        state.activeId = e.target.value;
+        studyHideAnswers = false;
+        saveState();
+        render();
+      });
+
+
+
+      document.getElementById('btn-back-to-top').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
