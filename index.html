@@ -161,6 +161,47 @@
       white-space: nowrap;
     }
 
+    /* Small sync label in the top banner */
+    .sync-mini {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #a3a3a3;
+      padding: 6px 2px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      background: none;
+      border: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .sync-mini:hover { color: #111111; }
+    .sync-mini.ok { color: #111111; }
+    .sync-mini.error { color: #b84233; }
+    .sync-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 17, 17, 0.35);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .sync-modal-backdrop.open { display: flex; }
+    @media (min-width: 560px) {
+      .sync-modal-backdrop { align-items: center; }
+    }
+    .sync-modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: #ffffff;
+      border: 1px solid #e2e2e2;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+    }
+
     .toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
@@ -171,11 +212,16 @@
   <div class="app-shell">
     <!-- Top Summary Banner -->
     <section class="card p-3.5 mb-2.5" style="background: #f3f3f3; border-color: #e0e0e0;">
-      <p class="text-[11.5px] text-[#525252] leading-[1.35] mb-1">每天一點，讓專業說得更自然</p>
-      <h1 class="text-[13px] font-medium text-[#525252] tracking-tight leading-[1.35] mb-1">
-        貼入每日教材・自動保存・每天 5 分鐘
-      </h1>
-      <p id="stats-bar" class="text-[12px] text-[#525252] leading-[1.35]"></p>
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[11.5px] text-[#525252] leading-[1.35] mb-1">每天一點，讓專業說得更自然</p>
+          <h1 class="text-[13px] font-medium text-[#525252] tracking-tight leading-[1.35] mb-1">
+            貼入每日教材・自動保存・每天 5 分鐘
+          </h1>
+          <p id="stats-bar" class="text-[12px] text-[#525252] leading-[1.35]"></p>
+        </div>
+        <button type="button" id="bridge-sync-mini" class="sync-mini" title="跨裝置同步">sync</button>
+      </div>
     </section>
 
     <!-- Navigation Tabs -->
@@ -202,6 +248,34 @@
       <button type="button" id="btn-back-to-top" class="btn-secondary !py-2 !px-5 text-[14px] inline-flex items-center gap-1.5">
         <span>↑</span><span>回到頂層</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Cross-device Sync Sheet -->
+  <div id="bridge-sync-modal" class="sync-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bridge-sync-title">
+    <div class="sync-modal-card">
+      <div class="flex items-center justify-between mb-2">
+        <div id="bridge-sync-title" class="text-[15px] font-bold text-[#111111]">跨裝置同步・與單字本互通</div>
+        <button type="button" id="bridge-sync-close" class="text-[18px] leading-none text-[#767676] px-1" aria-label="關閉">×</button>
+      </div>
+      <p class="text-[13px] text-[#767676] leading-[1.65] mb-3">
+        教材、當日單字、★待加強和日打紀錄會同步到你私人的 GitHub repo
+        （a-note-data 的 jp-vocab.json），和日文單字本共用同一份。
+        教材單字會自動進單字本，★的字在日打練習先出現。
+        每一台裝置貼一次和 A.note 相同的 token 就好，token 只存在這台裝置。
+      </p>
+      <input id="bridge-sync-token" type="password"
+        placeholder="貼上和 A.note 相同的 token"
+        autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+        aria-label="GitHub token"
+        class="w-full border border-[#e2e2e2] rounded-full px-4 py-2 text-[13.5px] bg-white text-[#111111] mb-3" />
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span id="bridge-sync-status" class="text-[12.5px] text-[#767676]">未設定</span>
+        <div class="flex gap-2">
+          <button type="button" id="bridge-sync-clear" class="btn-secondary !py-2 !px-4 !rounded-full text-[13.5px]" style="display:none;">清除 token</button>
+          <button type="button" id="bridge-sync-now" class="btn-primary !py-2 !px-4 !rounded-full text-[13.5px]">保存並同步</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -645,28 +719,6 @@
             <button type="button" data-msub="import" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${materialsSubTab === 'import' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">匯入教材</button>
             <button type="button" data-msub="saved" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${materialsSubTab === 'saved' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">已存教材 (${state.lessons.length})</button>
           </div>
-
-          <section class="card p-4 mb-4">
-            <div class="flex items-baseline justify-between gap-2 flex-wrap">
-              <div class="text-[15px] font-bold text-[#111111]">跨裝置同步・與單字本互通</div>
-              <span id="bridge-sync-status" class="text-[12.5px] text-[#767676]">未設定</span>
-            </div>
-            <p class="text-[13px] text-[#767676] leading-[1.65] mt-1.5 mb-3">
-              教材、當日單字、★待加強和日打紀錄會同步到你私人的 GitHub repo
-              （a-note-data 的 jp-vocab.json），和日文單字本共用同一份。
-              教材單字會自動進單字本，★的字在日打練習先出現。
-              每一台裝置貼一次和 A.note 相同的 token 就好，token 只存在這台裝置。
-            </p>
-            <div class="flex flex-wrap gap-2">
-              <input id="bridge-sync-token" type="password"
-                placeholder="貼上和 A.note 相同的 token"
-                autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-                aria-label="GitHub token"
-                class="flex-1 min-w-[180px] border border-[#e2e2e2] rounded-full px-4 py-2 text-[13.5px] bg-white text-[#111111]" />
-              <button type="button" id="bridge-sync-now" class="btn-primary !py-2 !px-4 !rounded-full text-[13.5px]">保存並同步</button>
-              <button type="button" id="bridge-sync-clear" class="btn-secondary !py-2 !px-4 !rounded-full text-[13.5px]" style="display:none;">清除 token</button>
-            </div>
-          </section>
 
           ${materialsSubTab === 'import' ? `
           <section class="card p-5 mb-4">
@@ -2025,6 +2077,20 @@
       function bridgeSetStatus(text, kind) {
         bridgeStatusText = text;
         bridgeStatusKind = kind || '';
+        const mini = document.getElementById('bridge-sync-mini');
+        if (mini) {
+          const timeMatch = String(text).match(/(\d{2}:\d{2})/);
+          mini.textContent =
+            kind === 'ok'
+              ? 'sync ✓' + (timeMatch ? ' ' + timeMatch[1] : '')
+              : kind === 'error'
+                ? 'sync !'
+                : text === '同步中…'
+                  ? 'sync …'
+                  : 'sync';
+          mini.className = 'sync-mini' + (kind ? ' ' + kind : '');
+          mini.title = '跨裝置同步：' + text;
+        }
         const el = document.getElementById('bridge-sync-status');
         if (el) {
           el.textContent = text;
@@ -2118,6 +2184,25 @@
       function bridgeBindSyncCard() {
         const statusEl = document.getElementById('bridge-sync-status');
         if (!statusEl) return;
+        const mini = document.getElementById('bridge-sync-mini');
+        const modal = document.getElementById('bridge-sync-modal');
+        if (mini && modal && !mini.dataset.bound) {
+          mini.dataset.bound = '1';
+          mini.addEventListener('click', () => {
+            modal.classList.add('open');
+            if (!bridgeSyncConfig().token) {
+              const input = document.getElementById('bridge-sync-token');
+              if (input) setTimeout(() => input.focus(), 50);
+            }
+          });
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.remove('open');
+          });
+          const closeBtn = document.getElementById('bridge-sync-close');
+          if (closeBtn) {
+            closeBtn.addEventListener('click', () => modal.classList.remove('open'));
+          }
+        }
         const config = bridgeSyncConfig();
         bridgeSetStatus(
           bridgeStatusText ||
@@ -2129,7 +2214,8 @@
           bridgeStatusKind || (config.token && config.lastSyncAt ? 'ok' : '')
         );
         const nowBtn = document.getElementById('bridge-sync-now');
-        if (nowBtn) {
+        if (nowBtn && !nowBtn.dataset.bound) {
+          nowBtn.dataset.bound = '1';
           nowBtn.addEventListener('click', () => {
             const input = document.getElementById('bridge-sync-token');
             const entered = input ? input.value.trim() : '';
@@ -2144,11 +2230,15 @@
               if (input) input.focus();
               return;
             }
-            bridgeSyncNow(true);
+            bridgeSyncNow(true).then((ok) => {
+              const modal = document.getElementById('bridge-sync-modal');
+              if (ok && modal) modal.classList.remove('open');
+            });
           });
         }
         const clearBtn = document.getElementById('bridge-sync-clear');
-        if (clearBtn) {
+        if (clearBtn && !clearBtn.dataset.bound) {
+          clearBtn.dataset.bound = '1';
           clearBtn.addEventListener('click', () => {
             const next = bridgeSyncConfig();
             delete next.token;
