@@ -357,6 +357,7 @@
             starredVocab: state.starredVocab
           }));
         } catch (e) {}
+        if (typeof bridgeOnSave === 'function') bridgeOnSave();
       }
 
       const state = loadState();
@@ -645,6 +646,28 @@
             <button type="button" data-msub="saved" class="px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors ${materialsSubTab === 'saved' ? 'bg-[#404040] text-white' : 'bg-[#efefef] text-[#525252] hover:bg-[#e5e5e5]'}">已存教材 (${state.lessons.length})</button>
           </div>
 
+          <section class="card p-4 mb-4">
+            <div class="flex items-baseline justify-between gap-2 flex-wrap">
+              <div class="text-[15px] font-bold text-[#111111]">跨裝置同步・與單字本互通</div>
+              <span id="bridge-sync-status" class="text-[12.5px] text-[#767676]">未設定</span>
+            </div>
+            <p class="text-[13px] text-[#767676] leading-[1.65] mt-1.5 mb-3">
+              教材、當日單字、★待加強和日打紀錄會同步到你私人的 GitHub repo
+              （a-note-data 的 jp-vocab.json），和日文單字本共用同一份。
+              教材單字會自動進單字本，★的字在日打練習先出現。
+              每一台裝置貼一次和 A.note 相同的 token 就好，token 只存在這台裝置。
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <input id="bridge-sync-token" type="password"
+                placeholder="貼上和 A.note 相同的 token"
+                autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                aria-label="GitHub token"
+                class="flex-1 min-w-[180px] border border-[#e2e2e2] rounded-full px-4 py-2 text-[13.5px] bg-white text-[#111111]" />
+              <button type="button" id="bridge-sync-now" class="btn-primary !py-2 !px-4 !rounded-full text-[13.5px]">保存並同步</button>
+              <button type="button" id="bridge-sync-clear" class="btn-secondary !py-2 !px-4 !rounded-full text-[13.5px]" style="display:none;">清除 token</button>
+            </div>
+          </section>
+
           ${materialsSubTab === 'import' ? `
           <section class="card p-5 mb-4">
             <div class="flex items-center justify-between gap-2 mb-3">
@@ -721,7 +744,7 @@
 
           <section class="card p-4">
             <div class="text-[15px] font-bold text-[#111111] mb-1">資料備份</div>
-            <p class="text-[13px] text-[#767676] mb-3">教材與星號單字皆保存於本機，建議定期匯出備份。</p>
+            <p class="text-[13px] text-[#767676] mb-3">教材與星號單字會經跨裝置同步保存，也可以另外匯出備份。</p>
             <div class="flex flex-wrap gap-2.5">
               <button type="button" id="btn-export-backup" class="btn-secondary !py-1.5 !px-3.5 !rounded-[10px] text-[14px]">匯出備份 (.json)</button>
               <button type="button" id="btn-import-backup" class="btn-secondary !py-1.5 !px-3.5 !rounded-[10px] text-[14px]">匯入還原</button>
@@ -799,7 +822,8 @@
               if (target) {
                 Object.assign(target, {
                   date: draftDate || target.date,
-                  ...previewParsed
+                  ...previewParsed,
+                  updatedAt: new Date().toISOString()
                 });
                 state.activeId = target.id;
               }
@@ -818,7 +842,8 @@
               date: draftDate || todayISO(),
               ...previewParsed,
               practicedCount: 0,
-              needsReview: false
+              needsReview: false,
+              updatedAt: new Date().toISOString()
             };
             state.lessons.unshift(newLesson);
             state.activeId = newLesson.id;
@@ -872,6 +897,7 @@
               showToast('至少需保留一份教材');
               return;
             }
+            if (typeof bridgeOnLessonDeleted === 'function') bridgeOnLessonDeleted(id);
             state.lessons = state.lessons.filter(l => l.id !== id);
             if (state.activeId === id) {
               state.activeId = state.lessons[0].id;
@@ -1086,6 +1112,7 @@
 
         document.getElementById('toggle-review-flag').addEventListener('click', () => {
           lesson.needsReview = !lesson.needsReview;
+          lesson.updatedAt = new Date().toISOString();
           saveState();
           render();
         });
@@ -1113,10 +1140,17 @@
           });
         }
 
-        const starredCount = items.filter(v => Boolean(state.starredVocab[v.fullJapanese])).length;
+        const starredCount = items.filter(v => bridgeIsStarred(v.fullJapanese)).length;
+        const practiceStats = bridgeReadJson(BRIDGE.practiceKey, {});
+        const practiceDone = (v) => {
+          const entry =
+            practiceStats[v.word + '|' + (v.reading || '')] ||
+            practiceStats[v.word];
+          return entry && entry.done ? entry.done : 0;
+        };
 
         if (vocabOnlyStarred) {
-          items = items.filter(v => Boolean(state.starredVocab[v.fullJapanese]));
+          items = items.filter(v => bridgeIsStarred(v.fullJapanese));
         }
 
         if (vocabSearch.trim()) {
@@ -1169,13 +1203,13 @@
                     <div class="text-[15px] text-[#404040] leading-[1.6] mt-1 ${vocabMode === 'hide-zh' ? 'masked-blur' : ''}" data-peek>
                       ${escapeHtml(v.meaning || '—')}
                     </div>
-                    ${vocabScope === 'all' ? `
-                      <div class="text-[12.5px] text-[#888888] mt-1">${escapeHtml(v.lessonDate)}</div>
+                    ${vocabScope === 'all' || practiceDone(v) > 0 ? `
+                      <div class="text-[12.5px] text-[#888888] mt-1">${vocabScope === 'all' ? escapeHtml(v.lessonDate) : ''}${practiceDone(v) > 0 ? `${vocabScope === 'all' ? '・' : ''}日打已練 ${practiceDone(v)} 輪` : ''}</div>
                     ` : ''}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" class="btn-secondary !py-1.5 !px-2.5 !rounded-[10px] text-[14px] ${state.starredVocab[v.fullJapanese] ? '!border-[#111111] text-[#111111]' : 'text-[#a3a3a3]'}" data-star="${escapeHtml(v.fullJapanese)}" aria-label="標記待加強">
-                      ${state.starredVocab[v.fullJapanese] ? '★' : '☆'}
+                    <button type="button" class="btn-secondary !py-1.5 !px-2.5 !rounded-[10px] text-[14px] ${bridgeIsStarred(v.fullJapanese) ? '!border-[#111111] text-[#111111]' : 'text-[#a3a3a3]'}" data-star="${escapeHtml(v.fullJapanese)}" aria-label="標記待加強">
+                      ${bridgeIsStarred(v.fullJapanese) ? '★' : '☆'}
                     </button>
                     <button type="button" class="btn-secondary !py-1.5 !px-3 !rounded-[10px] text-[13.5px]" data-speak="${escapeHtml(v.word)}" aria-label="播放發音">
                       ▶
@@ -1202,11 +1236,10 @@
         container.querySelectorAll('[data-star]').forEach(btn => {
           btn.addEventListener('click', () => {
             const key = btn.dataset.star;
-            if (state.starredVocab[key]) {
-              delete state.starredVocab[key];
-            } else {
-              state.starredVocab[key] = true;
-            }
+            state.starredVocab[key] = {
+              starred: !bridgeIsStarred(key),
+              at: new Date().toISOString()
+            };
             saveState();
             renderVocabView(container);
           });
@@ -1382,6 +1415,7 @@
         else if (state.tab === 'study') renderStudyView(main);
         else if (state.tab === 'vocab') renderVocabView(main);
         else if (state.tab === 'practice') renderPracticeView(main);
+        if (typeof bridgeBindSyncCard === 'function') bridgeBindSyncCard();
       }
 
       // Global event bindings
@@ -1406,7 +1440,740 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
 
+      // ---- Bridge with JP VOCAB （日文單字本）: shared data, separate UI ----
+      // Both apps sync one snapshot (a-note-data/jp-vocab.json):
+      // lessons + vocab + starred + typing-practice stats. Lesson vocab
+      // is extracted into the shared word bank, so words from a lesson
+      // show up in 日打練習 without re-typing them; ★待加強 words are
+      // queued first there, and practice counts come back here.
+      // Same-origin, the shared localStorage keys also make the two
+      // apps see each other's data immediately, token or not.
+      const BRIDGE = {
+        vaultKey: 'jp_vocab_vault_v1',
+        practiceKey: 'jp_vocab_practice_v1',
+        deletedKey: 'jp_vocab_deleted_v1',
+        syncKey: 'jp_vocab_sync_v1',
+        lessonsKey: 'jp_vocab_lessons_v1',
+        starredKey: 'jp_vocab_starred_v1',
+        deletedLessonsKey: 'jp_vocab_deleted_lessons_v1',
+        defaultLessonIds: ['lesson-day20', 'lesson-day17'],
+        owner: 'surelybutslowly12-oss',
+        repo: 'a-note-data',
+        branch: 'main',
+        path: 'jp-vocab.json'
+      };
+      var bridgeReady = false;
+      var bridgeApplying = false;
+      var bridgeSyncInFlight = null;
+      var bridgeSyncQueued = false;
+      var bridgeSyncTimer = null;
+      var bridgeStatusText = '';
+      var bridgeStatusKind = '';
+
+      function bridgeReadJson(key, fallback) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+          return parsed && typeof parsed === 'object' ? parsed : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function bridgeWriteJson(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+      }
+      function bridgeSyncConfig() {
+        return bridgeReadJson(BRIDGE.syncKey, {});
+      }
+      function bridgeIsStarred(key) {
+        const entry = state.starredVocab ? state.starredVocab[key] : null;
+        if (entry === true) return true;
+        return Boolean(entry && typeof entry === 'object' && entry.starred);
+      }
+      function bridgeHash(text) {
+        let hash = 0;
+        for (let i = 0; i < text.length; i++) {
+          hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+        }
+        return Math.abs(hash).toString(36);
+      }
+      function bridgeExampleFor(lesson, word) {
+        const lines = []
+          .concat(splitLines(lesson.japanese || ''))
+          .concat(splitLines(lesson.altJapanese || ''));
+        // Verbs appear conjugated in dialogue （確かめる -> 確かめて),
+        // so also try the stem without the final kana.
+        const candidates = [word];
+        if (word.length >= 3) candidates.push(word.slice(0, -1));
+        if (word.length >= 5) candidates.push(word.slice(0, -2));
+        const hit = lines.find((line) => candidates.some((c) => line.includes(c)));
+        if (!hit) return '';
+        return hit
+          .replace(/^[①-⑩]\s*/, '')
+          .replace(/^[^：:]{1,12}[：:]\s*/, '')
+          .trim();
+      }
+
+      // Extract every lesson's 當日單字 into the shared word bank.
+      // Idempotent: existing words are updated in place, words removed
+      // from a lesson are removed from the bank (unless another lesson
+      // or a manual entry still has them).
+      function bridgeExtractVocab() {
+        if (bridgeApplying) return;
+        const vault = bridgeReadJson(BRIDGE.vaultKey, {});
+        const deleted = bridgeReadJson(BRIDGE.deletedKey, {});
+        let changed = false;
+        const realLessons = state.lessons.filter(
+          (l) => !BRIDGE.defaultLessonIds.includes(l.id)
+        );
+        const lessonKeys = new Map(); // lessonId -> Set(word|reading)
+        const allKeys = new Set();
+        realLessons.forEach((lesson) => {
+          const items = parseVocabLines(lesson.vocab, lesson.title, lesson.date);
+          const keys = new Set(items.map((v) => v.word + '|' + (v.reading || '')));
+          lessonKeys.set(lesson.id, keys);
+          keys.forEach((k) => allKeys.add(k));
+        });
+
+        // Remove bank words whose source lesson no longer lists them.
+        for (const dateKey of Object.keys(vault)) {
+          const list = Array.isArray(vault[dateKey]) ? vault[dateKey] : [];
+          const kept = list.filter((item) => {
+            const src = item && item.source;
+            if (!src || src.type !== 'lesson') return true;
+            const key = item.word + '|' + (item.reading || '');
+            const stillListed =
+              lessonKeys.has(src.lessonId) && lessonKeys.get(src.lessonId).has(key);
+            if (stillListed || allKeys.has(key)) return true;
+            deleted[item.id] = new Date().toISOString();
+            changed = true;
+            return false;
+          });
+          if (kept.length !== list.length) {
+            if (kept.length) vault[dateKey] = kept;
+            else delete vault[dateKey];
+          }
+        }
+
+        const findInVault = (word, reading) => {
+          for (const dateKey of Object.keys(vault)) {
+            const hit = (vault[dateKey] || []).find(
+              (item) => item.word === word && (item.reading || '') === (reading || '')
+            );
+            if (hit) return hit;
+          }
+          return null;
+        };
+
+        realLessons.forEach((lesson) => {
+          parseVocabLines(lesson.vocab, lesson.title, lesson.date).forEach((v) => {
+            const example = bridgeExampleFor(lesson, v.word);
+            const existing = findInVault(v.word, v.reading);
+            if (existing) {
+              const before = JSON.stringify(existing);
+              if (!existing.meaning || existing.meaning === '（待補充）') {
+                existing.meaning = v.meaning || existing.meaning;
+              } else if (
+                existing.source && existing.source.type === 'lesson' &&
+                existing.source.lessonId === lesson.id && v.meaning
+              ) {
+                existing.meaning = v.meaning;
+              }
+              if (example && (!existing.example ||
+                  (existing.source && existing.source.lessonId === lesson.id))) {
+                existing.example = example;
+              }
+              if (!existing.source) {
+                existing.source = {
+                  type: 'lesson', lessonId: lesson.id,
+                  lessonTitle: lesson.title, date: lesson.date
+                };
+              }
+              if (JSON.stringify(existing) !== before) {
+                existing.updatedAt = new Date().toISOString();
+                changed = true;
+              }
+              return;
+            }
+            const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(lesson.date || '')
+              ? lesson.date
+              : todayISO();
+            if (!vault[dateKey]) vault[dateKey] = [];
+            vault[dateKey].push({
+              id: 'lesson-' + bridgeHash(lesson.id + '|' + v.word + '|' + (v.reading || '')),
+              word: v.word,
+              reading: v.reading || '',
+              pos: '',
+              meaning: v.meaning || '（待補充）',
+              example,
+              source: {
+                type: 'lesson', lessonId: lesson.id,
+                lessonTitle: lesson.title, date: lesson.date
+              },
+              updatedAt: new Date().toISOString()
+            });
+            changed = true;
+          });
+        });
+
+        if (changed) {
+          bridgeWriteJson(BRIDGE.vaultKey, vault);
+          bridgeWriteJson(BRIDGE.deletedKey, deleted);
+        }
+        return changed;
+      }
+
+      function bridgeOnLessonDeleted(id) {
+        const deletedLessons = bridgeReadJson(BRIDGE.deletedLessonsKey, {});
+        deletedLessons[id] = new Date().toISOString();
+        bridgeWriteJson(BRIDGE.deletedLessonsKey, deletedLessons);
+      }
+
+      function bridgeOnSave() {
+        if (!bridgeReady || bridgeApplying) return;
+        bridgeExtractVocab();
+        bridgeWriteJson(BRIDGE.lessonsKey, state.lessons);
+        bridgeWriteJson(BRIDGE.starredKey, state.starredVocab);
+        bridgeScheduleSync();
+      }
+
+      // ---- Shared snapshot normalize / merge (must match JP VOCAB) ----
+      const BRIDGE_LESSON_FIELDS = [
+        'id', 'date', 'title', 'situation', 'japanese', 'hiragana', 'chinese',
+        'english', 'comparison', 'contrastSentence', 'altJapanese',
+        'altHiragana', 'altChinese', 'altEnglish', 'vocab'
+      ];
+      function bridgeNormalizeLessons(raw) {
+        if (!Array.isArray(raw)) return [];
+        return raw
+          .filter((l) => l && typeof l === 'object' && String(l.id || '').trim())
+          .map((l) => {
+            const lesson = {};
+            BRIDGE_LESSON_FIELDS.forEach((f) => { lesson[f] = String(l[f] || ''); });
+            lesson.practicedCount = Number(l.practicedCount) || 0;
+            lesson.needsReview = Boolean(l.needsReview);
+            lesson.updatedAt = String(l.updatedAt || '');
+            return lesson;
+          });
+      }
+      function bridgeNormalizeDeletedMap(raw) {
+        const out = {};
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          for (const [id, at] of Object.entries(raw)) if (at) out[id] = String(at);
+        }
+        return out;
+      }
+      function bridgeNormalizeStarred(raw) {
+        const out = {};
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          for (const [key, value] of Object.entries(raw)) {
+            if (value === true) out[key] = { starred: true, at: '' };
+            else if (value && typeof value === 'object') {
+              out[key] = { starred: Boolean(value.starred), at: String(value.at || '') };
+            }
+          }
+        }
+        return out;
+      }
+      function bridgeStableStringify(value) {
+        if (Array.isArray(value)) return '[' + value.map(bridgeStableStringify).join(',') + ']';
+        if (value && typeof value === 'object') {
+          return '{' + Object.keys(value).sort()
+            .map((k) => JSON.stringify(k) + ':' + bridgeStableStringify(value[k]))
+            .join(',') + '}';
+        }
+        return JSON.stringify(value);
+      }
+      function bridgeNormalizeItem(raw, dateKey, index) {
+        if (!raw || typeof raw !== 'object' || !String(raw.word || '').trim()) return null;
+        let id = String(raw.id || '').trim();
+        if (!id) {
+          id = 'legacy-' + bridgeHash(dateKey + '|' + index + '|' + String(raw.word).trim().toLowerCase());
+        }
+        const item = {
+          id,
+          word: String(raw.word).trim(),
+          reading: String(raw.reading || ''),
+          pos: String(raw.pos || ''),
+          meaning: String(raw.meaning || ''),
+          example: String(raw.example || '')
+        };
+        if (raw.updatedAt) item.updatedAt = String(raw.updatedAt);
+        if (raw.source && typeof raw.source === 'object') item.source = raw.source;
+        return item;
+      }
+      function bridgeNormalizeSnapshot(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          throw new Error('同步檔案格式不正確，已停止同步（沒有覆蓋任何資料）');
+        }
+        const rawData =
+          raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)
+            ? raw.data
+            : Object.keys(raw).every((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+              ? raw
+              : null;
+        if (!rawData) {
+          throw new Error('同步檔案格式不正確，已停止同步（沒有覆蓋任何資料）');
+        }
+        const data = {};
+        for (const [dateKey, list] of Object.entries(rawData)) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !Array.isArray(list)) continue;
+          const items = list.map((item, i) => bridgeNormalizeItem(item, dateKey, i)).filter(Boolean);
+          if (items.length) data[dateKey] = items;
+        }
+        const practice = {};
+        if (raw.practice && typeof raw.practice === 'object' && !Array.isArray(raw.practice)) {
+          for (const [word, entry] of Object.entries(raw.practice)) {
+            if (entry && typeof entry === 'object') {
+              practice[word] = { done: Number(entry.done) || 0, last: String(entry.last || '') };
+            }
+          }
+        }
+        return {
+          data,
+          deleted: bridgeNormalizeDeletedMap(raw.deleted),
+          practice,
+          lessons: bridgeNormalizeLessons(raw.lessons),
+          deletedLessons: bridgeNormalizeDeletedMap(raw.deletedLessons),
+          starred: bridgeNormalizeStarred(raw.starred)
+        };
+      }
+      function bridgeMergePractice(a, b) {
+        const merged = {};
+        for (const source of [a || {}, b || {}]) {
+          for (const [word, entry] of Object.entries(source)) {
+            if (!entry || typeof entry !== 'object') continue;
+            const cur = merged[word] || { done: 0, last: '' };
+            cur.done = Math.max(cur.done, Number(entry.done) || 0);
+            if (String(entry.last || '') > cur.last) cur.last = String(entry.last || '');
+            merged[word] = cur;
+          }
+        }
+        return merged;
+      }
+      function bridgeMergeStarred(a, b) {
+        const merged = {};
+        for (const source of [a || {}, b || {}]) {
+          for (const [key, entry] of Object.entries(source)) {
+            const cur = merged[key];
+            if (!cur || entry.at > cur.at ||
+                (entry.at === cur.at && entry.starred && !cur.starred)) {
+              merged[key] = entry;
+            }
+          }
+        }
+        return merged;
+      }
+      function bridgeMergeLessons(local, remote, deletedLessons) {
+        const byId = new Map();
+        const consider = (lesson) => {
+          const cur = byId.get(lesson.id);
+          if (!cur) { byId.set(lesson.id, lesson); return; }
+          const winner =
+            lesson.updatedAt > cur.updatedAt ||
+            (lesson.updatedAt === cur.updatedAt &&
+              bridgeStableStringify(lesson) > bridgeStableStringify(cur))
+              ? lesson
+              : cur;
+          byId.set(lesson.id, {
+            ...winner,
+            practicedCount: Math.max(cur.practicedCount || 0, lesson.practicedCount || 0)
+          });
+        };
+        (local || []).forEach(consider);
+        (remote || []).forEach(consider);
+        const deleted = { ...(deletedLessons || {}) };
+        for (const [id, lesson] of [...byId.entries()]) {
+          const deletedAt = deleted[id];
+          if (!deletedAt) continue;
+          if (deletedAt >= (lesson.updatedAt || '')) byId.delete(id);
+          else delete deleted[id];
+        }
+        const lessons = [...byId.values()].sort(
+          (a, b) => b.date.localeCompare(a.date) ||
+            (b.updatedAt || '').localeCompare(a.updatedAt || '')
+        );
+        return { lessons, deletedLessons: deleted };
+      }
+      function bridgeMergeSnapshots(local, remote) {
+        const winners = new Map();
+        const consider = (dateKey, item) => {
+          const cur = winners.get(item.id);
+          if (!cur) { winners.set(item.id, { date: dateKey, item }); return; }
+          const curAt = cur.item.updatedAt || '';
+          const newAt = item.updatedAt || '';
+          if (newAt > curAt ||
+              (newAt === curAt &&
+                bridgeStableStringify({ date: dateKey, item }) >
+                  bridgeStableStringify({ date: cur.date, item: cur.item }))) {
+            winners.set(item.id, { date: dateKey, item });
+          }
+        };
+        for (const [dateKey, list] of Object.entries(local.data)) {
+          list.forEach((item) => consider(dateKey, item));
+        }
+        for (const [dateKey, list] of Object.entries(remote.data)) {
+          list.forEach((item) => consider(dateKey, item));
+        }
+        const deleted = {};
+        for (const source of [local.deleted, remote.deleted]) {
+          for (const [id, at] of Object.entries(source)) {
+            if (!deleted[id] || at > deleted[id]) deleted[id] = at;
+          }
+        }
+        for (const [id, winner] of [...winners.entries()]) {
+          const deletedAt = deleted[id];
+          if (!deletedAt) continue;
+          if (deletedAt >= (winner.item.updatedAt || '')) winners.delete(id);
+          else delete deleted[id];
+        }
+        const data = {};
+        const dates = [...new Set([...Object.keys(local.data), ...Object.keys(remote.data)])]
+          .sort((a, b) => b.localeCompare(a));
+        for (const dateKey of dates) {
+          const placed = new Set();
+          const items = [];
+          const placeFrom = (list) => {
+            (list || []).forEach((item) => {
+              const winner = winners.get(item.id);
+              if (winner && winner.date === dateKey && !placed.has(item.id)) {
+                placed.add(item.id);
+                items.push(winner.item);
+              }
+            });
+          };
+          placeFrom(local.data[dateKey]);
+          placeFrom(remote.data[dateKey]);
+          if (items.length) data[dateKey] = items;
+        }
+        const deletedLessons = {};
+        for (const source of [local.deletedLessons, remote.deletedLessons]) {
+          for (const [id, at] of Object.entries(source || {})) {
+            if (!deletedLessons[id] || at > deletedLessons[id]) deletedLessons[id] = at;
+          }
+        }
+        const lessonMerge = bridgeMergeLessons(local.lessons, remote.lessons, deletedLessons);
+        return {
+          version: 2,
+          app: 'jp-vocab',
+          updatedAt: new Date().toISOString(),
+          data,
+          deleted,
+          practice: bridgeMergePractice(local.practice, remote.practice),
+          lessons: lessonMerge.lessons,
+          deletedLessons: lessonMerge.deletedLessons,
+          starred: bridgeMergeStarred(local.starred, remote.starred)
+        };
+      }
+      function bridgeCanonical(snapshot) {
+        const data = {};
+        for (const dateKey of Object.keys(snapshot.data).sort()) {
+          data[dateKey] = snapshot.data[dateKey]
+            .map((item) => ({
+              id: item.id,
+              word: item.word,
+              reading: item.reading || '',
+              pos: item.pos || '',
+              meaning: item.meaning || '',
+              example: item.example || '',
+              updatedAt: item.updatedAt || '',
+              source: item.source || null
+            }))
+            .sort((a, b) => a.id.localeCompare(b.id));
+        }
+        return bridgeStableStringify({
+          data,
+          deleted: snapshot.deleted || {},
+          practice: snapshot.practice || {},
+          lessons: [...(snapshot.lessons || [])].sort((a, b) => a.id.localeCompare(b.id)),
+          deletedLessons: snapshot.deletedLessons || {},
+          starred: snapshot.starred || {}
+        });
+      }
+      function bridgeLocalSnapshot(remote) {
+        bridgeExtractVocab();
+        const local = bridgeNormalizeSnapshot({
+          data: bridgeReadJson(BRIDGE.vaultKey, {}),
+          deleted: bridgeReadJson(BRIDGE.deletedKey, {}),
+          practice: bridgeReadJson(BRIDGE.practiceKey, {}),
+          lessons: state.lessons,
+          deletedLessons: bridgeReadJson(BRIDGE.deletedLessonsKey, {}),
+          starred: state.starredVocab
+        });
+        if (!remote) return local;
+        // Fresh device: sample lessons / seed words must not merge into
+        // the real bank.
+        if (local.lessons.length > 0 &&
+            local.lessons.every((l) => BRIDGE.defaultLessonIds.includes(l.id)) &&
+            (remote.lessons || []).some((l) => !BRIDGE.defaultLessonIds.includes(l.id))) {
+          local.lessons = [];
+        }
+        const localItems = Object.values(local.data).flat();
+        const remoteItems = Object.values(remote.data).flat();
+        if (localItems.length > 0 && localItems.length <= 5 &&
+            localItems.every((item) => String(item.id).startsWith('seed-')) &&
+            remoteItems.some((item) => !String(item.id).startsWith('seed-'))) {
+          local.data = {};
+        }
+        return local;
+      }
+      function bridgeApplySnapshot(snapshot) {
+        bridgeApplying = true;
+        try {
+          bridgeWriteJson(BRIDGE.vaultKey, snapshot.data);
+          bridgeWriteJson(BRIDGE.deletedKey, snapshot.deleted || {});
+          bridgeWriteJson(BRIDGE.practiceKey, snapshot.practice || {});
+          bridgeWriteJson(BRIDGE.lessonsKey, snapshot.lessons || []);
+          bridgeWriteJson(BRIDGE.starredKey, snapshot.starred || {});
+          bridgeWriteJson(BRIDGE.deletedLessonsKey, snapshot.deletedLessons || {});
+          if (snapshot.lessons && snapshot.lessons.length > 0) {
+            state.lessons = snapshot.lessons;
+            if (!state.lessons.some((l) => l.id === state.activeId)) {
+              state.activeId = state.lessons[0].id;
+            }
+          }
+          state.starredVocab = snapshot.starred || {};
+          saveState();
+        } finally {
+          bridgeApplying = false;
+        }
+        render();
+      }
+
+      // ---- GitHub sync (same file and token as JP VOCAB) ----
+      function bridgeApiUrl() {
+        return 'https://api.github.com/repos/' + BRIDGE.owner + '/' +
+          BRIDGE.repo + '/contents/' + BRIDGE.path;
+      }
+      function bridgeHeaders(accept) {
+        const config = bridgeSyncConfig();
+        return {
+          Authorization: 'Bearer ' + (config.token || ''),
+          Accept: accept || 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        };
+      }
+      function bridgeBase64Encode(text) {
+        const bytes = new TextEncoder().encode(text);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(binary);
+      }
+      function bridgeBase64Decode(base64) {
+        const binary = atob(String(base64).replace(/\s/g, ''));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      }
+      async function bridgeFetchRemote() {
+        const res = await fetch(
+          bridgeApiUrl() + '?ref=' + encodeURIComponent(BRIDGE.branch),
+          { headers: bridgeHeaders(), cache: 'no-store' }
+        );
+        if (res.status === 404) return { snapshot: null, sha: null };
+        if (res.status === 401) throw new Error('token 無效，請確認貼的是完整的 token');
+        if (res.status === 403) throw new Error('token 權限不足，或 GitHub 次數限制（403）');
+        if (!res.ok) throw new Error('讀取同步檔案失敗（HTTP ' + res.status + '）');
+        const meta = await res.json();
+        let text = '';
+        if (meta.content && meta.encoding === 'base64') {
+          text = bridgeBase64Decode(meta.content);
+        } else if (meta.size > 0) {
+          const rawRes = await fetch(
+            bridgeApiUrl() + '?ref=' + encodeURIComponent(BRIDGE.branch),
+            { headers: bridgeHeaders('application/vnd.github.raw+json'), cache: 'no-store' }
+          );
+          if (!rawRes.ok) {
+            throw new Error('同步檔案讀不到，已停止同步（沒有覆蓋任何資料）');
+          }
+          text = await rawRes.text();
+        }
+        if (!text.trim()) {
+          throw new Error('同步檔案是空的，已停止同步（沒有覆蓋任何資料）');
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (e) {
+          throw new Error('同步檔案格式不正確，已停止同步（沒有覆蓋任何資料）');
+        }
+        return { snapshot: bridgeNormalizeSnapshot(parsed), sha: meta.sha || null };
+      }
+      async function bridgePush(snapshot, sha) {
+        const body = {
+          message: 'jp-vocab sync ' + new Date().toISOString(),
+          content: bridgeBase64Encode(JSON.stringify(snapshot, null, 2)),
+          branch: BRIDGE.branch
+        };
+        if (sha) body.sha = sha;
+        const res = await fetch(bridgeApiUrl(), {
+          method: 'PUT',
+          headers: { ...bridgeHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (res.status === 401) throw new Error('token 無效，請確認貼的是完整的 token');
+        if (res.status === 403) throw new Error('token 權限不足，或 GitHub 次數限制（403）');
+        if (res.status === 404) throw new Error('找不到私人 repo，或 token 沒有這個 repo 的權限');
+        if (res.status === 409 || res.status === 422) {
+          const err = new Error('conflict');
+          err.code = 'conflict';
+          throw err;
+        }
+        if (!res.ok) throw new Error('上傳同步檔案失敗（HTTP ' + res.status + '）');
+      }
+      function bridgeSetStatus(text, kind) {
+        bridgeStatusText = text;
+        bridgeStatusKind = kind || '';
+        const el = document.getElementById('bridge-sync-status');
+        if (el) {
+          el.textContent = text;
+          el.style.color = kind === 'ok' ? '#111111' : kind === 'error' ? '#b84233' : '#767676';
+          el.style.fontWeight = kind === 'ok' ? '600' : '400';
+        }
+        const clearBtn = document.getElementById('bridge-sync-clear');
+        if (clearBtn) clearBtn.style.display = bridgeSyncConfig().token ? '' : 'none';
+        const input = document.getElementById('bridge-sync-token');
+        if (input) {
+          input.placeholder = bridgeSyncConfig().token
+            ? 'token 已保存（要換再貼新的）'
+            : '貼上和 A.note 相同的 token';
+        }
+      }
+      function bridgeTimeLabel(iso) {
+        const d = iso ? new Date(iso) : new Date();
+        if (isNaN(d.getTime())) return '';
+        return String(d.getHours()).padStart(2, '0') + ':' +
+          String(d.getMinutes()).padStart(2, '0');
+      }
+      async function bridgeSyncNow(manual) {
+        const config = bridgeSyncConfig();
+        if (!config.token) {
+          if (manual) bridgeSetStatus('還沒貼 token', 'error');
+          return false;
+        }
+        if (bridgeSyncInFlight) {
+          bridgeSyncQueued = true;
+          return bridgeSyncInFlight;
+        }
+        bridgeSetStatus('同步中…');
+        bridgeSyncInFlight = (async () => {
+          try {
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const remote = await bridgeFetchRemote();
+              const local = bridgeLocalSnapshot(remote.snapshot);
+              const merged = bridgeMergeSnapshots(
+                local,
+                remote.snapshot || {
+                  data: {}, deleted: {}, practice: {},
+                  lessons: [], deletedLessons: {}, starred: {}
+                }
+              );
+              const remoteCanonical = remote.snapshot
+                ? bridgeCanonical(remote.snapshot)
+                : null;
+              if (bridgeCanonical(merged) !== remoteCanonical) {
+                try {
+                  await bridgePush(merged, remote.sha);
+                } catch (err) {
+                  if (err && err.code === 'conflict' && attempt === 0) continue;
+                  throw err;
+                }
+              }
+              bridgeApplySnapshot(merged);
+              const next = bridgeSyncConfig();
+              next.lastSyncAt = new Date().toISOString();
+              bridgeWriteJson(BRIDGE.syncKey, next);
+              bridgeSetStatus('同期済み ' + bridgeTimeLabel(next.lastSyncAt), 'ok');
+              if (manual) showToast('同步完成');
+              return true;
+            }
+            throw new Error('同步衝突，請再按一次同步');
+          } catch (err) {
+            const message =
+              err && err.name === 'TypeError'
+                ? '連不上 GitHub，請確認網路'
+                : (err && err.message) || '同步失敗';
+            bridgeSetStatus('同步失敗：' + message, 'error');
+            if (manual) showToast('同步失敗：' + message);
+            return false;
+          } finally {
+            bridgeSyncInFlight = null;
+            if (bridgeSyncQueued) {
+              bridgeSyncQueued = false;
+              bridgeScheduleSync(300);
+            }
+          }
+        })();
+        return bridgeSyncInFlight;
+      }
+      function bridgeScheduleSync(delay) {
+        if (!bridgeReady || !bridgeSyncConfig().token) return;
+        clearTimeout(bridgeSyncTimer);
+        bridgeSyncTimer = setTimeout(
+          () => bridgeSyncNow(false),
+          delay == null ? 1200 : delay
+        );
+      }
+      function bridgeBindSyncCard() {
+        const statusEl = document.getElementById('bridge-sync-status');
+        if (!statusEl) return;
+        const config = bridgeSyncConfig();
+        bridgeSetStatus(
+          bridgeStatusText ||
+            (config.token
+              ? config.lastSyncAt
+                ? '同期済み ' + bridgeTimeLabel(config.lastSyncAt)
+                : '已設定，自動同步中…'
+              : '未設定'),
+          bridgeStatusKind || (config.token && config.lastSyncAt ? 'ok' : '')
+        );
+        const nowBtn = document.getElementById('bridge-sync-now');
+        if (nowBtn) {
+          nowBtn.addEventListener('click', () => {
+            const input = document.getElementById('bridge-sync-token');
+            const entered = input ? input.value.trim() : '';
+            if (entered) {
+              const next = bridgeSyncConfig();
+              next.token = entered;
+              bridgeWriteJson(BRIDGE.syncKey, next);
+              input.value = '';
+            }
+            if (!bridgeSyncConfig().token) {
+              bridgeSetStatus('先貼上 token 再按同步', 'error');
+              if (input) input.focus();
+              return;
+            }
+            bridgeSyncNow(true);
+          });
+        }
+        const clearBtn = document.getElementById('bridge-sync-clear');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            const next = bridgeSyncConfig();
+            delete next.token;
+            delete next.lastSyncAt;
+            bridgeWriteJson(BRIDGE.syncKey, next);
+            bridgeStatusText = '';
+            bridgeSetStatus('未設定（token 已清除）');
+            showToast('已清除這台裝置的 token');
+          });
+        }
+      }
+      function bridgeInit() {
+        bridgeReady = true;
+        bridgeExtractVocab();
+        bridgeWriteJson(BRIDGE.lessonsKey, state.lessons);
+        bridgeWriteJson(BRIDGE.starredKey, state.starredVocab);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') bridgeScheduleSync(300);
+        });
+        window.addEventListener('online', () => bridgeScheduleSync(300));
+        if (bridgeSyncConfig().token) bridgeSyncNow(false);
+      }
+
       render();
+      bridgeInit();
     })();
   </script>
 </body>
