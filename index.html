@@ -1758,7 +1758,8 @@
           reading: String(raw.reading || ''),
           pos: String(raw.pos || ''),
           meaning: String(raw.meaning || ''),
-          example: String(raw.example || '')
+          example: String(raw.example || ''),
+          exampleZh: String(raw.exampleZh || '')
         };
         if (raw.updatedAt) item.updatedAt = String(raw.updatedAt);
         if (raw.source && typeof raw.source === 'object') item.source = raw.source;
@@ -1908,6 +1909,7 @@
         const completeness = (item) =>
           (item.meaning || '').length +
           (item.example || '').length +
+          (item.exampleZh || '').length +
           (item.pos || '').length +
           (item.reading || '').length +
           (item.source ? 1000 : 0); // keep the lesson link when present
@@ -2030,6 +2032,7 @@
               pos: item.pos || '',
               meaning: item.meaning || '',
               example: item.example || '',
+              exampleZh: item.exampleZh || '',
               updatedAt: item.updatedAt || '',
               source: item.source || null
             }))
