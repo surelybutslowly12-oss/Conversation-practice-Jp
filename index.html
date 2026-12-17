@@ -590,7 +590,10 @@
         let currentKey = null;
 
         for (const line of lines) {
-          const trimmed = line.trim();
+          // Accept Markdown-bold labels like **日文：** and linked titles
+          const trimmed = line.trim()
+            .replace(/\*\*/g, '')
+            .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
           let matched = false;
           for (const field of labels) {
             for (const name of field.names) {
