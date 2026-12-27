@@ -1282,6 +1282,7 @@
                     <button type="button" class="btn-secondary !py-1.5 !px-3 !rounded-[10px] text-[13.5px]" data-speak="${escapeHtml(v.word)}" aria-label="播放發音">
                       ▶
                     </button>
+                    <button type="button" class="btn-secondary !py-1.5 !px-2.5 !rounded-[10px] text-[13.5px] text-[#a3a3a3]" data-delvocab="${escapeHtml(v.word)}" data-delreading="${escapeHtml(v.reading || '')}" aria-label="刪除單字">✕</button>
                   </div>
                 </div>
               `).join('')}
@@ -1310,6 +1311,23 @@
         document.getElementById('btn-vocab-starred-filter').addEventListener('click', () => {
           vocabOnlyStarred = !vocabOnlyStarred;
           renderVocabView(container);
+        });
+
+        container.querySelectorAll('[data-delvocab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const lesson = getActiveLesson();
+            if (!lesson) return;
+            const word = btn.dataset.delvocab;
+            const reading = btn.dataset.delreading;
+            lesson.vocab = (lesson.vocab || '').split('\n').filter((line) => {
+              const items = parseVocabLines(line, lesson.title, lesson.date);
+              return !(items.length && items[0].word === word &&
+                (items[0].reading || '') === reading);
+            }).join('\n');
+            lesson.updatedAt = new Date().toISOString();
+            saveState();
+            renderVocabView(container);
+          });
         });
 
         container.querySelectorAll('[data-star]').forEach(btn => {
@@ -1682,12 +1700,14 @@
               }
               return;
             }
+            const newId = 'lesson-' + bridgeHash(lesson.id + '|' + v.word + '|' + (v.reading || ''));
+            if (deleted[newId]) return; // deleted in JP VOCAB: do not resurrect
             const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(lesson.date || '')
               ? lesson.date
               : todayISO();
             if (!vault[dateKey]) vault[dateKey] = [];
             vault[dateKey].push({
-              id: 'lesson-' + bridgeHash(lesson.id + '|' + v.word + '|' + (v.reading || '')),
+              id: newId,
               word: v.word,
               reading: v.reading || '',
               pos: '',
