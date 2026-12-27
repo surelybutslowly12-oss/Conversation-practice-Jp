@@ -1245,6 +1245,11 @@
               <button type="button" class="btn-secondary !py-1 !px-2 !rounded-[9px] text-[12px] whitespace-nowrap flex-1 ${vocabMode === 'hide-jp' ? 'active' : ''}" data-vmode="hide-jp">隱藏日文</button>
             </div>
 
+            <div class="flex gap-1.5 mb-3">
+              <input id="vocab-add-input" type="text" placeholder="不會的單字：字（讀音）：意思"
+                class="flex-1 border border-[#e2e2e2] rounded-xl px-3.5 py-2.5 text-[15px] bg-white text-[#111111]" />
+              <button type="button" id="btn-vocab-add" class="btn-secondary !py-2 !px-3 !rounded-[10px] text-[14px] whitespace-nowrap">＋加入</button>
+            </div>
             <div class="mb-4">
               <input id="vocab-search-input" type="text" value="${escapeHtml(vocabSearch)}" placeholder="搜尋日文或中文解釋..."
                 class="w-full border border-[#e2e2e2] rounded-xl px-3.5 py-2.5 text-[15px] bg-white text-[#111111]" />
@@ -1283,6 +1288,17 @@
             </div>
           </section>
         `;
+
+        document.getElementById('btn-vocab-add').addEventListener('click', () => {
+          const input = document.getElementById('vocab-add-input');
+          const line = input.value.trim();
+          const lesson = getActiveLesson();
+          if (!line || !lesson) return;
+          lesson.vocab = (lesson.vocab ? lesson.vocab.replace(/\s+$/, '') + '\n' : '') + line;
+          lesson.updatedAt = new Date().toISOString();
+          saveState();
+          renderVocabView(container);
+        });
 
         container.querySelectorAll('[data-scope]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -1559,21 +1575,29 @@
         }
         return Math.abs(hash).toString(36);
       }
-      function bridgeExampleFor(lesson, word) {
-        const lines = []
-          .concat(splitLines(lesson.japanese || ''))
-          .concat(splitLines(lesson.altJapanese || ''));
-        // Verbs appear conjugated in dialogue （確かめる -> 確かめて),
-        // so also try the stem without the final kana.
+      function bridgeExampleFor(lesson, word, reading) {
+        const sets = [
+          [splitLines(lesson.japanese || ''), splitLines(lesson.chinese || ''), splitLines(lesson.hiragana || '')],
+          [splitLines(lesson.altJapanese || ''), splitLines(lesson.altChinese || ''), splitLines(lesson.altHiragana || '')]
+        ];
         const candidates = [word];
         if (word.length >= 3) candidates.push(word.slice(0, -1));
         if (word.length >= 5) candidates.push(word.slice(0, -2));
-        const hit = lines.find((line) => candidates.some((c) => line.includes(c)));
-        if (!hit) return '';
-        return hit
+        const clean = (line) => String(line || '')
           .replace(/^[①-⑩]\s*/, '')
           .replace(/^[^：:]{1,12}[：:]\s*/, '')
           .trim();
+        for (const [jpLines, zhLines, hiraLines] of sets) {
+          let idx = jpLines.findIndex((line) =>
+            candidates.some((c) => c && line.includes(c)));
+          if (idx < 0 && reading) {
+            idx = hiraLines.findIndex((line) => line.includes(reading));
+          }
+          if (idx >= 0 && jpLines[idx]) {
+            return { example: clean(jpLines[idx]), exampleZh: clean(zhLines[idx] || '') };
+          }
+        }
+        return { example: '', exampleZh: '' };
       }
 
       // Extract every lesson's 當日單字 into the shared word bank.
@@ -1629,7 +1653,7 @@
 
         realLessons.forEach((lesson) => {
           parseVocabLines(lesson.vocab, lesson.title, lesson.date).forEach((v) => {
-            const example = bridgeExampleFor(lesson, v.word);
+            const { example, exampleZh } = bridgeExampleFor(lesson, v.word, v.reading);
             const existing = findInVault(v.word, v.reading);
             if (existing) {
               const before = JSON.stringify(existing);
@@ -1644,6 +1668,7 @@
               if (example && (!existing.example ||
                   (existing.source && existing.source.lessonId === lesson.id))) {
                 existing.example = example;
+                if (exampleZh) existing.exampleZh = exampleZh;
               }
               if (!existing.source) {
                 existing.source = {
@@ -1668,6 +1693,7 @@
               pos: '',
               meaning: v.meaning || '（待補充）',
               example,
+              exampleZh,
               source: {
                 type: 'lesson', lessonId: lesson.id,
                 lessonTitle: lesson.title, date: lesson.date
